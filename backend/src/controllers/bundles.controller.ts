@@ -56,22 +56,20 @@ export async function purchaseBundle(req: AuthRequest, res: Response, next: Next
       return;
     }
 
-    const expiresAt = addDays(new Date(), bundlePackage.validity_days);
+    const expiresAt = addDays(new Date(), 365); // 1 year from purchase
 
     const { data: patientBundle, error: createError } = await supabase
       .from('patient_bundles')
       .insert({
         patient_id: userId,
         bundle_id: bundlePackage.id,
-        sessions_remaining: bundlePackage.total_sessions,
-        sessions_used: 0,
+        sessions_remaining: bundlePackage.session_count,
         purchased_at: new Date().toISOString(),
         expires_at: expiresAt.toISOString(),
-        is_active: true,
       })
       .select(`
         *,
-        bundle_packages:bundle_id ( name, total_sessions, price, validity_days )
+        bundle_packages:bundle_id ( name, session_count, price )
       `)
       .single();
 
@@ -84,9 +82,9 @@ export async function purchaseBundle(req: AuthRequest, res: Response, next: Next
     await supabase.from('notifications').insert({
       user_id: userId,
       title: 'Bundle Purchased',
-      message: `You have purchased "${bundlePackage.name}" with ${bundlePackage.total_sessions} sessions.`,
+      message: `You have purchased "${bundlePackage.name}" with ${bundlePackage.session_count} sessions.`,
       type: 'bundle',
-      metadata: { bundle_id: patientBundle.id },
+      link: `/bundles/${patientBundle.id}`,
     });
 
     res.status(201).json({ bundle: patientBundle });
@@ -103,7 +101,7 @@ export async function getMyBundles(req: AuthRequest, res: Response, next: NextFu
       .from('patient_bundles')
       .select(`
         *,
-        bundle_packages:bundle_id ( name, total_sessions, price, validity_days, departments:department_id ( id, name ) )
+        bundle_packages:bundle_id ( name, session_count, price, departments:department_id ( id, name ) )
       `)
       .eq('patient_id', userId)
       .order('purchased_at', { ascending: false });
@@ -116,10 +114,10 @@ export async function getMyBundles(req: AuthRequest, res: Response, next: NextFu
     // Separate active and expired bundles
     const now = new Date().toISOString();
     const active = (data || []).filter(
-      (b) => b.is_active && b.sessions_remaining > 0 && b.expires_at >= now
+      (b) => b.sessions_remaining > 0 && b.expires_at >= now
     );
     const expired = (data || []).filter(
-      (b) => !b.is_active || b.sessions_remaining <= 0 || b.expires_at < now
+      (b) => b.sessions_remaining <= 0 || b.expires_at < now
     );
 
     res.json({

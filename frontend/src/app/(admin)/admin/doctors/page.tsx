@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import api from '@/lib/api'
+import { normalizeDoctors } from '@/lib/normalize'
 import type { Doctor, Department, User } from '@/types'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -91,7 +92,7 @@ export default function DoctorsPage() {
         api.get('/admin/departments'),
         api.get('/admin/users', { params: { role: 'doctor' } }),
       ])
-      setDoctors(doctorsRes.data.doctors || [])
+      setDoctors(normalizeDoctors(doctorsRes.data.doctors || []))
       setDepartments(deptsRes.data.departments || [])
       setDoctorUsers(usersRes.data.users || [])
     } catch {

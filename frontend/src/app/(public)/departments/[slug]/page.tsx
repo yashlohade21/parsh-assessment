@@ -19,6 +19,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import api from '@/lib/api';
+import { normalizeDoctors } from '@/lib/normalize';
 import type { Department, Doctor } from '@/types';
 
 export default function DepartmentDetailPage() {
@@ -36,7 +37,7 @@ export default function DepartmentDetailPage() {
       .get(`/departments/${slug}`)
       .then((res) => {
         setDepartment(res.data.department || null);
-        setDoctors(res.data.doctors || []);
+        setDoctors(normalizeDoctors(res.data.doctors || []));
       })
       .catch(() => {})
       .finally(() => setLoading(false));

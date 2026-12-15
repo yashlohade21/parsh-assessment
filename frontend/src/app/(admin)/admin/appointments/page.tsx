@@ -5,6 +5,7 @@ import { format } from 'date-fns'
 import { Clock, User, Stethoscope } from 'lucide-react'
 import { toast } from 'sonner'
 import api from '@/lib/api'
+import { normalizeDoctors, normalizeAppointments } from '@/lib/normalize'
 import type { Appointment, Department, Doctor } from '@/types'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -62,9 +63,9 @@ export default function AppointmentsPage() {
         api.get('/admin/departments'),
         api.get('/admin/doctors'),
       ])
-      setAppointments(aptsRes.data.appointments || [])
+      setAppointments(normalizeAppointments(aptsRes.data.appointments || []))
       setDepartments(deptsRes.data.departments || [])
-      setDoctors(docsRes.data.doctors || [])
+      setDoctors(normalizeDoctors(docsRes.data.doctors || []))
     } catch {
       toast.error('Failed to load appointments')
     } finally {

@@ -14,7 +14,7 @@ export async function listDoctors(req: AuthRequest, res: Response, next: NextFun
       .from('doctors')
       .select(`
         *,
-        profiles:user_id ( full_name, avatar_url, email ),
+        profiles:user_id ( full_name, avatar_url ),
         departments:department_id ( id, name, slug )
       `, { count: 'exact' })
       .eq('is_active', true)
@@ -22,7 +22,25 @@ export async function listDoctors(req: AuthRequest, res: Response, next: NextFun
       .order('created_at');
 
     if (department) {
-      query = query.eq('department_id', department as string);
+      const deptStr = department as string;
+      // Support both UUID and slug
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(deptStr);
+      if (isUuid) {
+        query = query.eq('department_id', deptStr);
+      } else {
+        // Look up department by slug
+        const { data: dept } = await supabase
+          .from('departments')
+          .select('id')
+          .eq('slug', deptStr)
+          .single();
+        if (dept) {
+          query = query.eq('department_id', dept.id);
+        } else {
+          res.json({ doctors: [], pagination: { page: 1, limit: limitNum, total: 0, total_pages: 0 } });
+          return;
+        }
+      }
     }
 
     if (search) {
@@ -58,7 +76,7 @@ export async function getDoctorById(req: AuthRequest, res: Response, next: NextF
       .from('doctors')
       .select(`
         *,
-        profiles:user_id ( full_name, avatar_url, email, phone ),
+        profiles:user_id ( full_name, avatar_url, phone ),
         departments:department_id ( id, name, slug )
       `)
       .eq('id', id)
@@ -74,7 +92,7 @@ export async function getDoctorById(req: AuthRequest, res: Response, next: NextF
       .from('doctor_availability')
       .select('*')
       .eq('doctor_id', id)
-      .eq('is_available', true)
+      .eq('is_active', true)
       .order('day_of_week');
 
     res.json({
@@ -108,7 +126,7 @@ export async function getAvailableSlots(req: AuthRequest, res: Response, next: N
     // Get doctor info
     const { data: doctor, error: docError } = await supabase
       .from('doctors')
-      .select('id, slot_duration')
+      .select('id')
       .eq('id', id)
       .single();
 
@@ -123,7 +141,7 @@ export async function getAvailableSlots(req: AuthRequest, res: Response, next: N
       .select('*')
       .eq('doctor_id', id)
       .eq('day_of_week', dayOfWeek)
-      .eq('is_available', true);
+      .eq('is_active', true);
 
     if (!availability || availability.length === 0) {
       res.json({ date, slots: [], message: 'Doctor is not available on this day' });
@@ -136,7 +154,7 @@ export async function getAvailableSlots(req: AuthRequest, res: Response, next: N
       .select('start_time, end_time')
       .eq('doctor_id', id)
       .eq('appointment_date', date)
-      .in('status', ['scheduled', 'confirmed', 'in_progress']);
+      .in('status', ['pending', 'confirmed']);
 
     const bookedTimes = new Set(
       (bookedAppointments || []).map((a) => a.start_time)
@@ -144,9 +162,8 @@ export async function getAvailableSlots(req: AuthRequest, res: Response, next: N
 
     // Generate all possible slots from each availability window
     const slots: TimeSlot[] = [];
-    const slotDuration = doctor.slot_duration || 30;
-
     for (const avail of availability) {
+      const slotDuration = avail.slot_duration_minutes || 30;
       const startRef = new Date(`2000-01-01T${avail.start_time}`);
       const endRef = new Date(`2000-01-01T${avail.end_time}`);
 
@@ -174,7 +191,6 @@ export async function getAvailableSlots(req: AuthRequest, res: Response, next: N
     res.json({
       date,
       doctor_id: id,
-      slot_duration: slotDuration,
       total_slots: slots.length,
       available_count: availableSlots.length,
       slots: availableSlots,

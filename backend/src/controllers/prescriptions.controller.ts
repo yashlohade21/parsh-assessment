@@ -34,7 +34,7 @@ export async function listPrescriptions(req: AuthRequest, res: Response, next: N
           id, specialization,
           profiles:user_id ( full_name )
         ),
-        patient_profiles:patient_id ( full_name, email )
+        patient_profiles:patient_id ( full_name )
       `, { count: 'exact' })
       .range(offset, offset + limitNum - 1)
       .order('created_at', { ascending: false });
@@ -172,7 +172,7 @@ export async function releasePrescription(req: AuthRequest, res: Response, next:
       title: 'Prescription Released',
       message: 'Your prescription has been released and is now available to view.',
       type: 'prescription',
-      metadata: { prescription_id: id },
+      link: `/prescriptions/${id}`,
     });
 
     res.json({ prescription });

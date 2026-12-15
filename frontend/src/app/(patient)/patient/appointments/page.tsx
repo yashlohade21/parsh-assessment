@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 
 import api from '@/lib/api'
+import { normalizeAppointments } from '@/lib/normalize'
 import { useAuth } from '@/hooks/use-auth'
 import type { Appointment } from '@/types'
 
@@ -113,7 +114,7 @@ export default function AppointmentsPage() {
         }
       }
       const { data } = await api.get('/appointments', { params })
-      setAppointments(data.appointments || [])
+      setAppointments(normalizeAppointments(data.appointments || []))
     } catch {
       toast.error('Failed to load appointments')
     } finally {

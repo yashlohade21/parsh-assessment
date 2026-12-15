@@ -1,12 +1,41 @@
 import { Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import jwksRsa from 'jwks-rsa';
 import { supabase } from '../lib/supabase';
 import type { AuthRequest } from '../types';
 
-const JWT_SECRET = process.env.SUPABASE_JWT_SECRET;
+const SUPABASE_URL = process.env.SUPABASE_URL!;
+const JWKS_URI = process.env.SUPABASE_JWKS_URL || `${SUPABASE_URL}/auth/v1/.well-known/jwks.json`;
 
-if (!JWT_SECRET) {
-  throw new Error('Missing SUPABASE_JWT_SECRET environment variable');
+const jwksClient = jwksRsa({
+  jwksUri: JWKS_URI,
+  cache: true,
+  cacheMaxAge: 600000, // 10 minutes
+  rateLimit: true,
+});
+
+function getKey(header: jwt.JwtHeader, callback: jwt.SigningKeyCallback) {
+  if (!header.kid) {
+    callback(new Error('No kid in JWT header'));
+    return;
+  }
+  jwksClient.getSigningKey(header.kid, (err, key) => {
+    if (err) {
+      callback(err);
+      return;
+    }
+    const signingKey = key?.getPublicKey();
+    callback(null, signingKey);
+  });
+}
+
+function verifyToken(token: string): Promise<jwt.JwtPayload> {
+  return new Promise((resolve, reject) => {
+    jwt.verify(token, getKey, { algorithms: ['ES256', 'RS256'] }, (err, decoded) => {
+      if (err) reject(err);
+      else resolve(decoded as jwt.JwtPayload);
+    });
+  });
 }
 
 export async function authenticate(
@@ -24,12 +53,7 @@ export async function authenticate(
   const token = authHeader.split(' ')[1];
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET!) as {
-      sub: string;
-      email: string;
-      app_metadata?: { role?: string };
-      user_metadata?: { full_name?: string };
-    };
+    const decoded = await verifyToken(token);
 
     let role = decoded.app_metadata?.role;
     let fullName = decoded.user_metadata?.full_name || '';
@@ -49,8 +73,8 @@ export async function authenticate(
     }
 
     req.user = {
-      id: decoded.sub,
-      email: decoded.email,
+      id: decoded.sub!,
+      email: decoded.email || '',
       role: (role as 'patient' | 'doctor' | 'admin') || 'patient',
       full_name: fullName,
     };
@@ -62,7 +86,7 @@ export async function authenticate(
     } else if (err instanceof jwt.JsonWebTokenError) {
       next({ status: 401, message: 'Invalid token' });
     } else {
-      next(err);
+      next({ status: 401, message: 'Authentication failed' });
     }
   }
 }

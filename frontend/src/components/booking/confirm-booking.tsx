@@ -56,7 +56,6 @@ export function ConfirmBooking() {
         department_id: department.id,
         appointment_date: format(date, 'yyyy-MM-dd'),
         start_time: timeSlot.start_time,
-        end_time: timeSlot.end_time,
         type: appointmentType,
       })
 

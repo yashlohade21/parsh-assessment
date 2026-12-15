@@ -28,7 +28,7 @@ export async function listRecords(req: AuthRequest, res: Response, next: NextFun
           id,
           profiles:user_id ( full_name )
         ),
-        patient_profiles:patient_id ( full_name, email )
+        patient_profiles:patient_id ( full_name )
       `, { count: 'exact' })
       .range(offset, offset + limitNum - 1)
       .order('created_at', { ascending: false });
@@ -111,7 +111,7 @@ export async function createRecord(req: AuthRequest, res: Response, next: NextFu
       title: 'New Medical Record',
       message: 'Your doctor has added a new medical record.',
       type: 'general',
-      metadata: { record_id: record.id },
+      link: `/medical-records/${record.id}`,
     });
 
     res.status(201).json({ record });
@@ -133,7 +133,7 @@ export async function getRecordById(req: AuthRequest, res: Response, next: NextF
           id, specialization,
           profiles:user_id ( full_name )
         ),
-        patient_profiles:patient_id ( full_name, email )
+        patient_profiles:patient_id ( full_name )
       `)
       .eq('id', id)
       .single();

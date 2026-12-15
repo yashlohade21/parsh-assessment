@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useBookingStore } from '@/stores/booking-store'
 import { Doctor } from '@/types'
 import api from '@/lib/api'
+import { normalizeDoctors } from '@/lib/normalize'
 import { cn } from '@/lib/utils'
 
 export function SelectDoctor() {
@@ -25,7 +26,7 @@ export function SelectDoctor() {
         const { data } = await api.get('/doctors', {
           params: { department: department.slug },
         })
-        setDoctors(data.doctors)
+        setDoctors(normalizeDoctors(data.doctors || []))
       } catch {
         setError('Failed to load doctors. Please try again.')
       } finally {

@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import api from '@/lib/api';
+import { normalizeDoctors } from '@/lib/normalize';
 import type { Department, Doctor } from '@/types';
 
 type SortOption = 'rating' | 'experience' | 'fee_low' | 'fee_high';
@@ -41,7 +42,7 @@ export default function DoctorsPage() {
           api.get('/doctors'),
           api.get('/departments'),
         ]);
-        setDoctors(docRes.data.doctors || docRes.data || []);
+        setDoctors(normalizeDoctors(docRes.data.doctors || docRes.data || []));
         setDepartments(deptRes.data.departments || deptRes.data || []);
       } catch {
         // silent

@@ -9,7 +9,7 @@ const bookAppointmentSchema = z.object({
   department_id: z.string().uuid(),
   appointment_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
   start_time: z.string().regex(/^\d{2}:\d{2}$/, 'Time must be HH:MM'),
-  type: z.enum(['consultation', 'follow_up', 'telehealth']).default('consultation'),
+  type: z.enum(['in_person', 'telehealth']).default('in_person'),
   notes: z.string().optional(),
 });
 
@@ -21,7 +21,7 @@ const updateAppointmentSchema = z.object({
 });
 
 const updateStatusSchema = z.object({
-  status: z.enum(['confirmed', 'in_progress', 'completed', 'cancelled', 'no_show']),
+  status: z.enum(['confirmed', 'completed', 'cancelled', 'no_show']),
   notes: z.string().optional(),
 });
 
@@ -33,7 +33,7 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
     // Get doctor details
     const { data: doctor, error: docError } = await supabase
       .from('doctors')
-      .select('id, slot_duration, consultation_fee, follow_up_fee, department_id')
+      .select('id, consultation_fee, follow_up_fee, department_id')
       .eq('id', body.doctor_id)
       .single();
 
@@ -44,7 +44,19 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
 
     // Calculate end_time
     const startRef = parse(body.start_time, 'HH:mm', new Date());
-    const endTime = format(addMinutes(startRef, doctor.slot_duration || 30), 'HH:mm');
+    // Get slot duration from doctor_availability for this day
+    const appointmentDate = parse(body.appointment_date, 'yyyy-MM-dd', new Date());
+    const dayOfWeek = appointmentDate.getDay();
+    const { data: availabilityRec } = await supabase
+      .from('doctor_availability')
+      .select('slot_duration_minutes')
+      .eq('doctor_id', body.doctor_id)
+      .eq('day_of_week', dayOfWeek)
+      .eq('is_active', true)
+      .limit(1)
+      .single();
+    const slotDuration = availabilityRec?.slot_duration_minutes || 30;
+    const endTime = format(addMinutes(startRef, slotDuration), 'HH:mm');
 
     // Check for double-booking
     const { data: existing } = await supabase
@@ -53,7 +65,7 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
       .eq('doctor_id', body.doctor_id)
       .eq('appointment_date', body.appointment_date)
       .eq('start_time', body.start_time)
-      .in('status', ['scheduled', 'confirmed', 'in_progress'])
+      .in('status', ['pending', 'confirmed'])
       .limit(1);
 
     if (existing && existing.length > 0) {
@@ -65,23 +77,17 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
     let fee = doctor.consultation_fee;
     let bundleId: string | null = null;
 
-    if (body.type === 'follow_up') {
-      fee = doctor.follow_up_fee;
-    }
-
     // Check if patient has returning visits (for automatic follow-up pricing)
-    if (body.type === 'consultation') {
-      const { data: prevAppointments } = await supabase
-        .from('appointments')
-        .select('id')
-        .eq('patient_id', patientId)
-        .eq('doctor_id', body.doctor_id)
-        .eq('status', 'completed')
-        .limit(1);
+    const { data: prevAppointments } = await supabase
+      .from('appointments')
+      .select('id')
+      .eq('patient_id', patientId)
+      .eq('doctor_id', body.doctor_id)
+      .eq('status', 'completed')
+      .limit(1);
 
-      if (prevAppointments && prevAppointments.length > 0) {
-        fee = doctor.follow_up_fee;
-      }
+    if (prevAppointments && prevAppointments.length > 0) {
+      fee = doctor.follow_up_fee;
     }
 
     // Check for active bundle
@@ -89,7 +95,6 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
       .from('patient_bundles')
       .select('*')
       .eq('patient_id', patientId)
-      .eq('is_active', true)
       .gt('sessions_remaining', 0)
       .gte('expires_at', new Date().toISOString())
       .order('expires_at', { ascending: true })
@@ -114,8 +119,6 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
           .from('patient_bundles')
           .update({
             sessions_remaining: bundle.sessions_remaining - 1,
-            sessions_used: bundle.sessions_used + 1,
-            is_active: bundle.sessions_remaining - 1 > 0,
           })
           .eq('id', bundle.id);
       }
@@ -132,10 +135,9 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
         start_time: body.start_time,
         end_time: endTime,
         type: body.type,
-        fee,
+        fees: fee,
         notes: body.notes || null,
-        bundle_id: bundleId,
-        status: 'scheduled',
+        status: 'pending',
       })
       .select()
       .single();
@@ -151,7 +153,7 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
       title: 'Appointment Booked',
       message: `Your appointment is scheduled for ${body.appointment_date} at ${body.start_time}`,
       type: 'appointment',
-      metadata: { appointment_id: appointment.id },
+      link: `/appointments/${appointment.id}`,
     });
 
     res.status(201).json({ appointment });
@@ -240,10 +242,10 @@ export async function getAppointmentById(req: AuthRequest, res: Response, next: 
         *,
         doctors:doctor_id (
           id, specialization, consultation_fee, follow_up_fee,
-          profiles:user_id ( full_name, avatar_url, email, phone )
+          profiles:user_id ( full_name, avatar_url, phone )
         ),
         departments:department_id ( id, name, slug ),
-        patient_profiles:patient_id ( full_name, email, phone, avatar_url )
+        patient_profiles:patient_id ( full_name, phone, avatar_url )
       `)
       .eq('id', id)
       .single();
@@ -312,8 +314,6 @@ export async function updateAppointment(req: AuthRequest, res: Response, next: N
             .from('patient_bundles')
             .update({
               sessions_remaining: bundle.sessions_remaining + 1,
-              sessions_used: Math.max(0, bundle.sessions_used - 1),
-              is_active: true,
             })
             .eq('id', bundle.id);
         }
@@ -330,11 +330,22 @@ export async function updateAppointment(req: AuthRequest, res: Response, next: N
       // Recalculate end time
       const { data: doctor } = await supabase
         .from('doctors')
-        .select('slot_duration')
+        .select('id')
         .eq('id', existing.doctor_id)
         .single();
 
-      const slotDuration = doctor?.slot_duration || 30;
+      // Get slot duration from doctor_availability
+      const rescheduleDate = parse(body.appointment_date || existing.appointment_date, 'yyyy-MM-dd', new Date());
+      const rescheduleDayOfWeek = rescheduleDate.getDay();
+      const { data: reschAvail } = await supabase
+        .from('doctor_availability')
+        .select('slot_duration_minutes')
+        .eq('doctor_id', existing.doctor_id)
+        .eq('day_of_week', rescheduleDayOfWeek)
+        .eq('is_active', true)
+        .limit(1)
+        .single();
+      const slotDuration = reschAvail?.slot_duration_minutes || 30;
       const startRef = parse(body.start_time, 'HH:mm', new Date());
       updateData.end_time = format(addMinutes(startRef, slotDuration), 'HH:mm');
 
@@ -347,7 +358,7 @@ export async function updateAppointment(req: AuthRequest, res: Response, next: N
         .eq('appointment_date', checkDate)
         .eq('start_time', body.start_time)
         .neq('id', id)
-        .in('status', ['scheduled', 'confirmed', 'in_progress'])
+        .in('status', ['pending', 'confirmed'])
         .limit(1);
 
       if (conflict && conflict.length > 0) {
@@ -419,7 +430,7 @@ export async function updateAppointmentStatus(req: AuthRequest, res: Response, n
       title: 'Appointment Updated',
       message: `Your appointment status has been updated to: ${body.status}`,
       type: 'appointment',
-      metadata: { appointment_id: id, new_status: body.status },
+      link: `/appointments/${id}`,
     });
 
     res.json({ appointment: updated });

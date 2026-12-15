@@ -82,7 +82,7 @@ export async function getDashboard(req: AuthRequest, res: Response, next: NextFu
       `)
       .eq('patient_id', userId)
       .gte('appointment_date', today)
-      .in('status', ['scheduled', 'confirmed'])
+      .in('status', ['pending', 'confirmed'])
       .order('appointment_date')
       .order('start_time')
       .limit(5);
@@ -105,10 +105,9 @@ export async function getDashboard(req: AuthRequest, res: Response, next: NextFu
       .from('patient_bundles')
       .select(`
         *,
-        bundle_packages:bundle_id ( name, total_sessions )
+        bundle_packages:bundle_id ( name, session_count )
       `)
       .eq('patient_id', userId)
-      .eq('is_active', true)
       .gt('sessions_remaining', 0)
       .gte('expires_at', new Date().toISOString());
 

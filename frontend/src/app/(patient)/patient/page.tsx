@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 
 import api from '@/lib/api'
+import { normalizeAppointments } from '@/lib/normalize'
 import { useAuth } from '@/hooks/use-auth'
 import type { Appointment, PatientBundle } from '@/types'
 
@@ -84,7 +85,16 @@ export default function PatientDashboard() {
           api.get('/patients/dashboard'),
           api.get('/bundles/my-bundles'),
         ])
-        setDashboard(dashRes.data)
+        const raw = dashRes.data
+        const dashData: DashboardData = {
+          upcomingAppointments: normalizeAppointments(raw.upcoming_appointments || []),
+          stats: {
+            totalAppointments: raw.stats?.total_appointments || 0,
+            completedAppointments: raw.stats?.completed_appointments || 0,
+            upcomingCount: (raw.upcoming_appointments || []).length,
+          },
+        }
+        setDashboard(dashData)
         setBundles(bundlesRes.data.bundles || [])
       } catch {
         toast.error('Failed to load dashboard data')

@@ -35,7 +35,6 @@ export async function signup(req: AuthRequest, res: Response, next: NextFunction
     // Create profile record
     const { error: profileError } = await supabase.from('profiles').insert({
       id: authData.user.id,
-      email: body.email,
       full_name: body.full_name,
       phone: body.phone || null,
       role: 'patient',
@@ -148,7 +147,13 @@ export async function getMe(req: AuthRequest, res: Response, next: NextFunction)
       return;
     }
 
-    res.json({ user: profile });
+    // email is not in profiles table, get it from the auth user
+    res.json({
+      user: {
+        ...profile,
+        email: req.user!.email,
+      },
+    });
   } catch (err) {
     next(err);
   }

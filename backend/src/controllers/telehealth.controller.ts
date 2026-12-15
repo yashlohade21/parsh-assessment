@@ -48,17 +48,14 @@ export async function createRoom(req: AuthRequest, res: Response, next: NextFunc
       return;
     }
 
-    // Generate a unique room name
-    const roomName = `pt-clinic-${body.appointment_id.slice(0, 8)}-${crypto.randomBytes(4).toString('hex')}`;
+    // Generate a unique room ID
+    const roomId = `pt-clinic-${body.appointment_id.slice(0, 8)}-${crypto.randomBytes(4).toString('hex')}`;
 
     const { data: session, error: createError } = await supabase
       .from('telehealth_sessions')
       .insert({
         appointment_id: body.appointment_id,
-        room_name: roomName,
-        room_url: `/telehealth/room/${roomName}`,
-        provider: 'internal',
-        status: 'waiting',
+        room_id: roomId,
       })
       .select()
       .single();
@@ -80,7 +77,7 @@ export async function createRoom(req: AuthRequest, res: Response, next: NextFunc
         title: 'Telehealth Room Ready',
         message: 'Your telehealth session room has been created. You can join now.',
         type: 'appointment',
-        metadata: { appointment_id: body.appointment_id, room_name: roomName },
+        link: `/telehealth/${body.appointment_id}`,
       });
     }
 

@@ -25,21 +25,17 @@ const createDoctorSchema = z.object({
   user_id: z.string().uuid(),
   department_id: z.string().uuid(),
   specialization: z.string().min(1),
-  qualifications: z.array(z.string()).default([]),
   bio: z.string().optional(),
   consultation_fee: z.number().positive(),
   follow_up_fee: z.number().positive(),
-  slot_duration: z.number().int().min(10).max(120).default(30),
 });
 
 const updateDoctorSchema = z.object({
   department_id: z.string().uuid().optional(),
   specialization: z.string().optional(),
-  qualifications: z.array(z.string()).optional(),
   bio: z.string().optional(),
   consultation_fee: z.number().positive().optional(),
   follow_up_fee: z.number().positive().optional(),
-  slot_duration: z.number().int().min(10).max(120).optional(),
   is_active: z.boolean().optional(),
 });
 
@@ -47,14 +43,14 @@ const createDepartmentSchema = z.object({
   name: z.string().min(1),
   slug: z.string().min(1),
   description: z.string().optional(),
-  icon: z.string().optional(),
+  icon_url: z.string().optional(),
 });
 
 const updateDepartmentSchema = z.object({
   name: z.string().optional(),
   slug: z.string().optional(),
   description: z.string().optional(),
-  icon: z.string().optional(),
+  icon_url: z.string().optional(),
   is_active: z.boolean().optional(),
 });
 
@@ -62,18 +58,18 @@ const createBundleSchema = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
   department_id: z.string().uuid().optional(),
-  total_sessions: z.number().int().positive(),
+  session_count: z.number().int().positive(),
   price: z.number().positive(),
-  validity_days: z.number().int().positive(),
+  discount_pct: z.number().min(0).max(100).optional(),
 });
 
 const updateBundleSchema = z.object({
   name: z.string().optional(),
   description: z.string().optional(),
   department_id: z.string().uuid().optional(),
-  total_sessions: z.number().int().positive().optional(),
+  session_count: z.number().int().positive().optional(),
   price: z.number().positive().optional(),
-  validity_days: z.number().int().positive().optional(),
+  discount_pct: z.number().min(0).max(100).optional(),
   is_active: z.boolean().optional(),
 });
 
@@ -109,7 +105,7 @@ export async function getStats(req: AuthRequest, res: Response, next: NextFuncti
       .select('fee')
       .gte('appointment_date', monthStart)
       .lte('appointment_date', monthEnd)
-      .in('status', ['completed', 'confirmed', 'scheduled']);
+      .in('status', ['completed', 'confirmed', 'pending']);
 
     const monthlyRevenue = (monthlyAppointments || []).reduce(
       (sum, a) => sum + (a.fee || 0), 0
@@ -126,8 +122,8 @@ export async function getStats(req: AuthRequest, res: Response, next: NextFuncti
     const { count: activeBundles } = await supabase
       .from('patient_bundles')
       .select('id', { count: 'exact', head: true })
-      .eq('is_active', true)
-      .gt('sessions_remaining', 0);
+      .gt('sessions_remaining', 0)
+      .gte('expires_at', new Date().toISOString());
 
     // Recent appointments (last 5)
     const { data: recentAppointments } = await supabase
@@ -172,7 +168,7 @@ export async function listUsers(req: AuthRequest, res: Response, next: NextFunct
       .order('created_at', { ascending: false });
 
     if (role) query = query.eq('role', role as string);
-    if (search) query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`);
+    if (search) query = query.ilike('full_name', `%${search}%`);
 
     const { data, error, count } = await query;
 
@@ -216,7 +212,6 @@ export async function createUser(req: AuthRequest, res: Response, next: NextFunc
       .from('profiles')
       .insert({
         id: authData.user.id,
-        email: body.email,
         full_name: body.full_name,
         phone: body.phone || null,
         role: body.role,
@@ -306,7 +301,7 @@ export async function adminListDoctors(req: AuthRequest, res: Response, next: Ne
       .from('doctors')
       .select(`
         *,
-        profiles:user_id ( full_name, email, avatar_url ),
+        profiles:user_id ( full_name, avatar_url ),
         departments:department_id ( id, name )
       `, { count: 'exact' })
       .range(offset, offset + limitNum - 1)
@@ -341,11 +336,9 @@ export async function adminCreateDoctor(req: AuthRequest, res: Response, next: N
         user_id: body.user_id,
         department_id: body.department_id,
         specialization: body.specialization,
-        qualifications: body.qualifications,
         bio: body.bio || null,
         consultation_fee: body.consultation_fee,
         follow_up_fee: body.follow_up_fee,
-        slot_duration: body.slot_duration,
         is_active: true,
       })
       .select()
@@ -375,7 +368,7 @@ export async function adminUpdateDoctor(req: AuthRequest, res: Response, next: N
 
     const { data: doctor, error } = await supabase
       .from('doctors')
-      .update({ ...body, updated_at: new Date().toISOString() })
+      .update({ ...body })
       .eq('id', id)
       .select()
       .single();
@@ -397,7 +390,7 @@ export async function adminDeleteDoctor(req: AuthRequest, res: Response, next: N
 
     const { error } = await supabase
       .from('doctors')
-      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .update({ is_active: false })
       .eq('id', id);
 
     if (error) {
@@ -441,7 +434,7 @@ export async function adminCreateDepartment(req: AuthRequest, res: Response, nex
         name: body.name,
         slug: body.slug,
         description: body.description || null,
-        icon: body.icon || null,
+        icon_url: body.icon_url || null,
         is_active: true,
       })
       .select()
@@ -465,7 +458,7 @@ export async function adminUpdateDepartment(req: AuthRequest, res: Response, nex
 
     const { data: department, error } = await supabase
       .from('departments')
-      .update({ ...body, updated_at: new Date().toISOString() })
+      .update({ ...body })
       .eq('id', id)
       .select()
       .single();
@@ -487,7 +480,7 @@ export async function adminDeleteDepartment(req: AuthRequest, res: Response, nex
 
     const { error } = await supabase
       .from('departments')
-      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .update({ is_active: false })
       .eq('id', id);
 
     if (error) {
@@ -534,9 +527,9 @@ export async function adminCreateBundle(req: AuthRequest, res: Response, next: N
         name: body.name,
         description: body.description || null,
         department_id: body.department_id || null,
-        total_sessions: body.total_sessions,
+        session_count: body.session_count,
         price: body.price,
-        validity_days: body.validity_days,
+        discount_pct: body.discount_pct || 0,
         is_active: true,
       })
       .select()
@@ -560,7 +553,7 @@ export async function adminUpdateBundle(req: AuthRequest, res: Response, next: N
 
     const { data: bundle, error } = await supabase
       .from('bundle_packages')
-      .update({ ...body, updated_at: new Date().toISOString() })
+      .update({ ...body })
       .eq('id', id)
       .select()
       .single();
@@ -582,7 +575,7 @@ export async function adminDeleteBundle(req: AuthRequest, res: Response, next: N
 
     const { error } = await supabase
       .from('bundle_packages')
-      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .update({ is_active: false })
       .eq('id', id);
 
     if (error) {
@@ -609,7 +602,7 @@ export async function adminListAppointments(req: AuthRequest, res: Response, nex
       .from('appointments')
       .select(`
         *,
-        patient_profiles:patient_id ( full_name, email ),
+        patient_profiles:patient_id ( full_name ),
         doctors:doctor_id (
           id, specialization,
           profiles:user_id ( full_name )
@@ -661,7 +654,7 @@ export async function getReports(req: AuthRequest, res: Response, next: NextFunc
       .select('fee, appointment_date, status, department_id')
       .gte('appointment_date', monthStart)
       .lte('appointment_date', monthEnd)
-      .in('status', ['completed', 'confirmed', 'scheduled']);
+      .in('status', ['completed', 'confirmed', 'pending']);
 
     const totalRevenue = (revenueData || []).reduce((sum, a) => sum + (a.fee || 0), 0);
     const completedRevenue = (revenueData || [])
@@ -681,7 +674,7 @@ export async function getReports(req: AuthRequest, res: Response, next: NextFunc
       .select('doctor_id')
       .gte('appointment_date', monthStart)
       .lte('appointment_date', monthEnd)
-      .in('status', ['completed', 'confirmed', 'scheduled']);
+      .in('status', ['completed', 'confirmed', 'pending']);
 
     const appointmentsPerDoctor: Record<string, number> = {};
     for (const a of doctorAppointments || []) {

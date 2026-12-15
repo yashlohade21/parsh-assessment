@@ -42,7 +42,7 @@ export async function getDepartmentBySlug(req: AuthRequest, res: Response, next:
       .from('doctors')
       .select(`
         *,
-        profiles:user_id ( full_name, avatar_url, email )
+        profiles:user_id ( full_name, avatar_url )
       `)
       .eq('department_id', department.id)
       .eq('is_active', true)

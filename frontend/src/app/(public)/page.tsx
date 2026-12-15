@@ -18,6 +18,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import api from '@/lib/api';
+import { normalizeDoctors } from '@/lib/normalize';
 import type { Department, Doctor } from '@/types';
 
 function AnimatedCounter({ target, suffix = '' }: { target: number; suffix?: string }) {
@@ -100,7 +101,7 @@ export default function HomePage() {
     api
       .get('/doctors')
       .then((res) => {
-        const docs = res.data.doctors || res.data || [];
+        const docs = normalizeDoctors(res.data.doctors || res.data || []);
         setDoctors(docs.slice(0, 4));
       })
       .catch(() => {});

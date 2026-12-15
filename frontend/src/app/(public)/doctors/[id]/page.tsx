@@ -28,6 +28,7 @@ import {
   FileText,
 } from 'lucide-react';
 import api from '@/lib/api';
+import { normalizeDoctor } from '@/lib/normalize';
 import type { Doctor, DoctorAvailability } from '@/types';
 
 const DAY_NAMES = [
@@ -60,7 +61,8 @@ export default function DoctorDetailPage() {
     api
       .get(`/doctors/${id}`)
       .then((res) => {
-        setDoctor(res.data.doctor || res.data || null);
+        const raw = res.data.doctor || res.data || null;
+        setDoctor(raw ? normalizeDoctor(raw) : null);
       })
       .catch(() => {})
       .finally(() => setLoading(false));

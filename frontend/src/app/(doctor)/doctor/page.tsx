@@ -18,6 +18,7 @@ import {
   Stethoscope,
 } from 'lucide-react'
 import api from '@/lib/api'
+import { normalizeAppointments } from '@/lib/normalize'
 import { useAuth } from '@/hooks/use-auth'
 import type { Appointment } from '@/types'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -44,7 +45,7 @@ export default function DoctorDashboard() {
     try {
       setLoading(true)
       const { data } = await api.get('/appointments?role=doctor')
-      setAppointments(data.appointments || [])
+      setAppointments(normalizeAppointments(data.appointments || []))
     } catch {
       toast.error('Failed to load appointments')
     } finally {
