@@ -66,7 +66,7 @@ function MedicationsTable({ medications }: { medications: Medication[] }) {
               <TableCell className="hidden sm:table-cell">{med.frequency}</TableCell>
               <TableCell className="hidden sm:table-cell">{med.duration}</TableCell>
               <TableCell className="hidden md:table-cell text-muted-foreground max-w-[200px] truncate">
-                {med.instructions || (med as any).notes || '-'}
+                {med.instructions || (med as unknown as Record<string, string>).notes || '-'}
               </TableCell>
             </TableRow>
           ))}

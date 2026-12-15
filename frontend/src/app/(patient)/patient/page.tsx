@@ -103,7 +103,8 @@ export default function PatientDashboard() {
         // Backend returns { active_bundles, expired_bundles, total }
         // Each bundle has bundle_packages (Supabase FK key) instead of bundle
         const rawBundles = bundlesRes.data.active_bundles || bundlesRes.data.bundles || []
-        setBundles(rawBundles.map((b: any) => ({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        setBundles(rawBundles.map((b: Record<string, any>) => ({
           ...b,
           bundle: b.bundle_packages ? {
             ...b.bundle_packages,

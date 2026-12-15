@@ -97,7 +97,8 @@ export default function BundlesPage() {
         api.get('/admin/departments'),
       ])
       const rawBundles = bundlesRes.data.bundles || []
-      setBundles(rawBundles.map((b: any) => ({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setBundles(rawBundles.map((b: Record<string, any>) => ({
         ...b,
         department: b.departments || b.department || null,
       })))

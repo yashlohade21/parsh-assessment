@@ -28,7 +28,6 @@ import { useBookingStore } from '@/stores/booking-store'
 import api from '@/lib/api'
 
 function PaymentForm({
-  appointmentId,
   fees,
   paymentIntentId,
 }: {
