@@ -120,34 +120,34 @@ export default function HomePage() {
           <div className="absolute left-1/4 top-1/4 size-72 rounded-full bg-teal-200 blur-3xl" />
           <div className="absolute bottom-1/4 right-1/4 size-96 rounded-full bg-blue-200 blur-3xl" />
         </div>
-        <div className="relative mx-auto max-w-7xl px-4 py-24 sm:px-6 sm:py-32 lg:px-8 lg:py-40">
+        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-4 py-1.5 text-sm font-medium text-teal-700">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-4 py-1.5 text-sm font-medium text-teal-700">
               <Heart className="size-4" />
               Trusted by 1500+ patients
             </div>
-            <h1 className="mb-6 text-5xl font-bold tracking-tight text-gray-900 sm:text-6xl lg:text-7xl">
+            <h1 className="mb-4 text-4xl font-bold tracking-tight text-gray-900 sm:text-5xl lg:text-6xl">
               Your Health,{' '}
               <span className="bg-gradient-to-r from-teal-600 to-blue-600 bg-clip-text text-transparent">
                 Our Priority
               </span>
             </h1>
-            <p className="mx-auto mb-10 max-w-2xl text-lg leading-relaxed text-gray-600 sm:text-xl">
+            <p className="mx-auto mb-8 max-w-2xl text-base leading-relaxed text-gray-600 sm:text-lg">
               Multi-specialty physiotherapy clinic offering expert care across 10+ departments.
               From sports rehabilitation to neurological therapy, our team of 15+ specialists
               is here to help you move better and live pain-free.
             </p>
-            <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
+            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link href="/book">
-                <Button size="lg" className="h-12 gap-2 bg-teal-600 px-8 text-base text-white hover:bg-teal-700">
-                  <Calendar className="size-5" />
+                <Button size="lg" className="h-11 gap-2 bg-teal-600 px-7 text-sm text-white hover:bg-teal-700">
+                  <Calendar className="size-4" />
                   Book Appointment
                 </Button>
               </Link>
               <Link href="/departments">
-                <Button variant="outline" size="lg" className="h-12 gap-2 px-8 text-base">
+                <Button variant="outline" size="lg" className="h-11 gap-2 px-7 text-sm">
                   Our Departments
-                  <ArrowRight className="size-5" />
+                  <ArrowRight className="size-4" />
                 </Button>
               </Link>
             </div>
@@ -156,7 +156,7 @@ export default function HomePage() {
       </section>
 
       {/* Stats Section */}
-      <section className="border-y border-gray-100 bg-white py-16">
+      <section className="border-y border-gray-100 bg-white py-10">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 gap-8 lg:grid-cols-4">
             {[
