@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect } from 'react'
@@ -11,16 +16,20 @@ import { SelectDoctor } from '@/components/booking/select-doctor'
 import { SelectDate } from '@/components/booking/select-date'
 import { SelectTime } from '@/components/booking/select-time'
 import { ConfirmBooking } from '@/components/booking/confirm-booking'
+import { PaymentStep } from '@/components/booking/payment-step'
 
 export default function BookPage() {
   const { user, isLoading } = useAuth()
   const router = useRouter()
-  const { step, reset } = useBookingStore()
+  const { step, doctor, reset } = useBookingStore()
 
-  // Reset booking state when component mounts
+  // Reset booking state when component mounts — but skip if prefilled (rebook flow)
   useEffect(() => {
-    reset()
-  }, [reset])
+    if (!doctor) {
+      reset()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Redirect to login if not authenticated
   useEffect(() => {
@@ -58,6 +67,8 @@ export default function BookPage() {
         return <SelectTime />
       case 5:
         return <ConfirmBooking />
+      case 6:
+        return <PaymentStep />
       default:
         return <SelectDepartment />
     }

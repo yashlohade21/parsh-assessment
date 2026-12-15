@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -10,9 +15,11 @@ import {
   Clock,
   CheckCircle2,
   AlertCircle,
+  Download,
 } from 'lucide-react'
 
 import api from '@/lib/api'
+import { normalizePrescriptions } from '@/lib/normalize'
 import { useAuth } from '@/hooks/use-auth'
 import type { Prescription, Medication } from '@/types'
 
@@ -26,6 +33,7 @@ import {
   TableCell,
 } from '@/components/ui/table'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Button } from '@/components/ui/button'
 
 function PrescriptionsSkeleton() {
   return (
@@ -58,7 +66,7 @@ function MedicationsTable({ medications }: { medications: Medication[] }) {
               <TableCell className="hidden sm:table-cell">{med.frequency}</TableCell>
               <TableCell className="hidden sm:table-cell">{med.duration}</TableCell>
               <TableCell className="hidden md:table-cell text-muted-foreground max-w-[200px] truncate">
-                {med.instructions || '-'}
+                {med.instructions || (med as any).notes || '-'}
               </TableCell>
             </TableRow>
           ))}
@@ -72,12 +80,34 @@ export default function PrescriptionsPage() {
   const { isLoading: authLoading } = useAuth()
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([])
   const [loading, setLoading] = useState(true)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+
+  async function handleDownloadPDF(prescriptionId: string) {
+    try {
+      setDownloadingId(prescriptionId)
+      const response = await api.get(`/prescriptions/${prescriptionId}/pdf`, {
+        responseType: 'blob',
+      })
+      const url = window.URL.createObjectURL(new Blob([response.data]))
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', `prescription-${prescriptionId.slice(0, 8)}.pdf`)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+    } catch {
+      toast.error('Failed to download prescription PDF')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   useEffect(() => {
     async function fetchPrescriptions() {
       try {
         const { data } = await api.get('/prescriptions')
-        setPrescriptions(data.prescriptions || [])
+        setPrescriptions(normalizePrescriptions(data.prescriptions || []))
       } catch {
         toast.error('Failed to load prescriptions')
       } finally {
@@ -138,18 +168,34 @@ export default function PrescriptionsPage() {
                     </div>
                   </div>
 
-                  {/* Status Badge */}
-                  {rx.is_released ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Released
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800">
-                      <Clock className="h-3 w-3" />
-                      Pending
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {/* Status Badge */}
+                    {rx.is_released ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Released
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800">
+                        <Clock className="h-3 w-3" />
+                        Pending
+                      </span>
+                    )}
+
+                    {/* Download PDF Button */}
+                    {rx.is_released && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 gap-1 text-xs"
+                        disabled={downloadingId === rx.id}
+                        onClick={() => handleDownloadPDF(rx.id)}
+                      >
+                        <Download className="h-3 w-3" />
+                        {downloadingId === rx.id ? 'Downloading...' : 'PDF'}
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </CardHeader>
 

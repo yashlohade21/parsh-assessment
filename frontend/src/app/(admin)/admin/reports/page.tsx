@@ -1,58 +1,43 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState } from 'react'
 import { DollarSign, Users, Building2, TrendingUp } from 'lucide-react'
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-} from 'recharts'
 import { toast } from 'sonner'
 import api from '@/lib/api'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 
-interface MonthlyRevenue {
-  month: string
-  revenue: number
+interface ReportData {
+  period: string
+  revenue: {
+    total: number
+    completed: number
+    bundle_sales: number
+    by_department: Record<string, number>
+  }
+  utilization: {
+    appointments_per_doctor: Record<string, number>
+  }
+  appointment_breakdown: Record<string, number>
 }
-
-interface DoctorUtilization {
-  doctor: string
-  appointments: number
-}
-
-interface DepartmentStat {
-  department: string
-  count: number
-}
-
-const PIE_COLORS = [
-  'hsl(221, 83%, 53%)',
-  'hsl(160, 60%, 45%)',
-  'hsl(280, 65%, 60%)',
-  'hsl(35, 92%, 55%)',
-  'hsl(350, 70%, 55%)',
-  'hsl(190, 70%, 50%)',
-  'hsl(45, 85%, 55%)',
-  'hsl(120, 50%, 45%)',
-]
 
 export default function ReportsPage() {
-  const [monthlyRevenue, setMonthlyRevenue] = useState<MonthlyRevenue[]>([])
-  const [doctorUtilization, setDoctorUtilization] = useState<DoctorUtilization[]>([])
-  const [departmentStats, setDepartmentStats] = useState<DepartmentStat[]>([])
+  const [reportData, setReportData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -65,9 +50,7 @@ export default function ReportsPage() {
         if (dateFrom) params.from = dateFrom
         if (dateTo) params.to = dateTo
         const { data } = await api.get('/admin/reports', { params })
-        setMonthlyRevenue(data.monthlyRevenue || [])
-        setDoctorUtilization(data.doctorUtilization || [])
-        setDepartmentStats(data.departmentStats || [])
+        setReportData(data)
       } catch {
         toast.error('Failed to load reports')
       } finally {
@@ -77,11 +60,13 @@ export default function ReportsPage() {
     fetchReports()
   }, [dateFrom, dateTo])
 
-  const totalRevenue = monthlyRevenue.reduce((sum, m) => sum + m.revenue, 0)
-  const totalAppointments = doctorUtilization.reduce((sum, d) => sum + d.appointments, 0)
-  const totalDepartments = departmentStats.length
-  const avgRevenuePerMonth =
-    monthlyRevenue.length > 0 ? Math.round(totalRevenue / monthlyRevenue.length) : 0
+  const totalRevenue = reportData?.revenue?.total ?? 0
+  const completedRevenue = reportData?.revenue?.completed ?? 0
+  const bundleRevenue = reportData?.revenue?.bundle_sales ?? 0
+  const appointmentBreakdown = reportData?.appointment_breakdown ?? {}
+  const totalAppointments = Object.values(appointmentBreakdown).reduce((s, v) => s + v, 0)
+  const utilizationMap = reportData?.utilization?.appointments_per_doctor ?? {}
+  const revenueByDept = reportData?.revenue?.by_department ?? {}
 
   if (loading) {
     return <ReportsSkeleton />
@@ -93,7 +78,9 @@ export default function ReportsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Reports & Analytics</h1>
           <p className="text-muted-foreground">
-            Detailed clinic performance metrics
+            {reportData?.period
+              ? `Report period: ${reportData.period}`
+              : 'Detailed clinic performance metrics'}
           </p>
         </div>
         <div className="flex gap-2">
@@ -137,8 +124,8 @@ export default function ReportsPage() {
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Avg. Monthly Revenue</p>
-                <p className="mt-1 text-2xl font-bold">${avgRevenuePerMonth.toLocaleString()}</p>
+                <p className="text-sm text-muted-foreground">Completed Revenue</p>
+                <p className="mt-1 text-2xl font-bold">${completedRevenue.toLocaleString()}</p>
               </div>
               <div className="rounded-lg bg-blue-50 p-2.5 dark:bg-blue-950/30">
                 <TrendingUp className="h-5 w-5 text-blue-600" />
@@ -163,8 +150,8 @@ export default function ReportsPage() {
           <CardContent className="pt-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Active Departments</p>
-                <p className="mt-1 text-2xl font-bold">{totalDepartments}</p>
+                <p className="text-sm text-muted-foreground">Bundle Sales</p>
+                <p className="mt-1 text-2xl font-bold">${bundleRevenue.toLocaleString()}</p>
               </div>
               <div className="rounded-lg bg-amber-50 p-2.5 dark:bg-amber-950/30">
                 <Building2 className="h-5 w-5 text-amber-600" />
@@ -174,179 +161,117 @@ export default function ReportsPage() {
         </Card>
       </div>
 
-      {/* Monthly Revenue Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Monthly Revenue</CardTitle>
-          <CardDescription>Revenue trends over time</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[350px]">
-            {monthlyRevenue.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={monthlyRevenue} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="revenueGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(160, 60%, 45%)" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="hsl(160, 60%, 45%)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis
-                    dataKey="month"
-                    className="text-xs"
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis
-                    className="text-xs"
-                    tickLine={false}
-                    axisLine={false}
-                    tickFormatter={(v) => `$${v}`}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: 'hsl(var(--popover))',
-                      border: '1px solid hsl(var(--border))',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                    }}
-                    formatter={(value) => [`$${Number(value).toLocaleString()}`, 'Revenue']}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="revenue"
-                    stroke="hsl(160, 60%, 45%)"
-                    strokeWidth={2}
-                    fill="url(#revenueGrad)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Appointment Status Breakdown */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Appointment Breakdown</CardTitle>
+            <CardDescription>Appointments by status this period</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {Object.keys(appointmentBreakdown).length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Count</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {Object.entries(appointmentBreakdown).map(([status, count]) => (
+                    <TableRow key={status}>
+                      <TableCell>
+                        <Badge variant="outline" className="capitalize">
+                          {status.replace('_', ' ')}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">{count}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
-                No revenue data available
+              <div className="flex h-40 items-center justify-center text-muted-foreground">
+                No appointment data available
               </div>
             )}
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
         {/* Doctor Utilization */}
         <Card>
           <CardHeader>
             <CardTitle>Doctor Utilization</CardTitle>
-            <CardDescription>Appointments handled per doctor</CardDescription>
+            <CardDescription>Appointments per doctor this period</CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="h-[350px]">
-              {doctorUtilization.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={doctorUtilization}
-                    margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
-                    layout="vertical"
-                  >
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" horizontal={false} />
-                    <XAxis
-                      type="number"
-                      className="text-xs"
-                      tickLine={false}
-                      axisLine={false}
-                    />
-                    <YAxis
-                      type="category"
-                      dataKey="doctor"
-                      className="text-xs"
-                      tickLine={false}
-                      axisLine={false}
-                      width={120}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'hsl(var(--popover))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                      }}
-                      formatter={(value) => [String(value), 'Appointments']}
-                    />
-                    <Bar
-                      dataKey="appointments"
-                      fill="hsl(221, 83%, 53%)"
-                      radius={[0, 4, 4, 0]}
-                      barSize={24}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-full items-center justify-center text-muted-foreground">
-                  No utilization data available
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Department Distribution */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Department Distribution</CardTitle>
-            <CardDescription>Appointments by department</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[350px]">
-              {departmentStats.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={departmentStats}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={70}
-                      outerRadius={120}
-                      paddingAngle={3}
-                      dataKey="count"
-                      nameKey="department"
-                      label={({ name, percent }: { name?: string; percent?: number }) =>
-                        `${name || ''} ${((percent || 0) * 100).toFixed(0)}%`
-                      }
-                      labelLine={false}
-                    >
-                      {departmentStats.map((_, index) => (
-                        <Cell
-                          key={`cell-${index}`}
-                          fill={PIE_COLORS[index % PIE_COLORS.length]}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'hsl(var(--popover))',
-                        border: '1px solid hsl(var(--border))',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                      }}
-                      formatter={(value, name) => [String(value), String(name)]}
-                    />
-                    <Legend
-                      verticalAlign="bottom"
-                      height={36}
-                      formatter={(value: string) => (
-                        <span className="text-xs text-foreground">{value}</span>
-                      )}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-full items-center justify-center text-muted-foreground">
-                  No department data available
-                </div>
-              )}
-            </div>
+            {Object.keys(utilizationMap).length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Doctor ID</TableHead>
+                    <TableHead className="text-right">Appointments</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {Object.entries(utilizationMap)
+                    .sort(([, a], [, b]) => b - a)
+                    .map(([doctorId, count]) => (
+                      <TableRow key={doctorId}>
+                        <TableCell className="font-mono text-xs">
+                          {doctorId.slice(0, 8)}...
+                        </TableCell>
+                        <TableCell className="text-right font-medium">{count}</TableCell>
+                      </TableRow>
+                    ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <div className="flex h-40 items-center justify-center text-muted-foreground">
+                No utilization data available
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
+
+      {/* Revenue by Department */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Revenue by Department</CardTitle>
+          <CardDescription>Revenue distribution across departments</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {Object.keys(revenueByDept).length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Department ID</TableHead>
+                  <TableHead className="text-right">Revenue</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {Object.entries(revenueByDept)
+                  .sort(([, a], [, b]) => b - a)
+                  .map(([deptId, revenue]) => (
+                    <TableRow key={deptId}>
+                      <TableCell className="font-mono text-xs">
+                        {deptId === 'unknown' ? 'Unassigned' : `${deptId.slice(0, 8)}...`}
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        ${revenue.toLocaleString()}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+              </TableBody>
+            </Table>
+          ) : (
+            <div className="flex h-40 items-center justify-center text-muted-foreground">
+              No department revenue data available
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }
@@ -379,21 +304,13 @@ function ReportsSkeleton() {
           </Card>
         ))}
       </div>
-      <Card>
-        <CardHeader>
-          <Skeleton className="h-5 w-36" />
-        </CardHeader>
-        <CardContent>
-          <Skeleton className="h-[350px] w-full" />
-        </CardContent>
-      </Card>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <Skeleton className="h-5 w-36" />
           </CardHeader>
           <CardContent>
-            <Skeleton className="h-[350px] w-full" />
+            <Skeleton className="h-[200px] w-full" />
           </CardContent>
         </Card>
         <Card>
@@ -401,7 +318,7 @@ function ReportsSkeleton() {
             <Skeleton className="h-5 w-36" />
           </CardHeader>
           <CardContent>
-            <Skeleton className="h-[350px] w-full" />
+            <Skeleton className="h-[200px] w-full" />
           </CardContent>
         </Card>
       </div>

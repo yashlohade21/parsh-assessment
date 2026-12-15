@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -86,7 +91,7 @@ export default function ProfilePage() {
     async function fetchProfile() {
       try {
         const { data } = await api.get('/patients/profile')
-        const u = data.user as User
+        const u = (data.profile || data.user) as User
         setProfile(u)
         reset({
           full_name: u.full_name || '',
@@ -115,7 +120,7 @@ export default function ProfilePage() {
         dob: values.dob || null,
         gender: values.gender || null,
       })
-      setProfile(data.user || { ...profile, ...values } as User)
+      setProfile(data.profile || data.user || { ...profile, ...values } as User)
       toast.success('Profile updated successfully')
       reset(values)
     } catch (err: unknown) {

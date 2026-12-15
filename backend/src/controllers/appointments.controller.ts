@@ -1,8 +1,19 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { supabase } from '../lib/supabase';
 import { parse, addMinutes, format, addDays } from 'date-fns';
 import type { AuthRequest } from '../types';
+import { sendEmail } from '../lib/email';
+import {
+  appointmentConfirmationEmail,
+  appointmentCancelledEmail,
+  appointmentStatusUpdateEmail,
+} from '../lib/email-templates';
 
 const bookAppointmentSchema = z.object({
   doctor_id: z.string().uuid(),
@@ -11,6 +22,9 @@ const bookAppointmentSchema = z.object({
   start_time: z.string().regex(/^\d{2}:\d{2}$/, 'Time must be HH:MM'),
   type: z.enum(['in_person', 'telehealth']).default('in_person'),
   notes: z.string().optional(),
+  family_member_id: z.string().uuid().optional(),
+  booked_for_name: z.string().optional(),
+  booked_for_relation: z.string().optional(),
 });
 
 const updateAppointmentSchema = z.object({
@@ -33,7 +47,7 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
     // Get doctor details
     const { data: doctor, error: docError } = await supabase
       .from('doctors')
-      .select('id, consultation_fee, follow_up_fee, department_id')
+      .select('id, user_id, consultation_fee, follow_up_fee, department_id')
       .eq('id', body.doctor_id)
       .single();
 
@@ -75,7 +89,6 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
 
     // Determine fee based on appointment type
     let fee = doctor.consultation_fee;
-    let bundleId: string | null = null;
 
     // Check if patient has returning visits (for automatic follow-up pricing)
     const { data: prevAppointments } = await supabase
@@ -111,7 +124,6 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
         .single();
 
       if (bundlePackage && (!bundlePackage.department_id || bundlePackage.department_id === body.department_id)) {
-        bundleId = bundle.id;
         fee = 0; // Session covered by bundle
 
         // Deduct session from bundle
@@ -138,6 +150,9 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
         fees: fee,
         notes: body.notes || null,
         status: 'pending',
+        family_member_id: body.family_member_id || null,
+        booked_for_name: body.booked_for_name || null,
+        booked_for_relation: body.booked_for_relation || null,
       })
       .select()
       .single();
@@ -145,6 +160,16 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
     if (createError) {
       next({ status: 500, message: createError.message });
       return;
+    }
+
+    // Auto-create telehealth session if appointment type is telehealth
+    if (body.type === 'telehealth') {
+      const crypto = await import('crypto');
+      const roomId = `pt-clinic-${appointment.id.slice(0, 8)}-${crypto.randomBytes(4).toString('hex')}`;
+      await supabase.from('telehealth_sessions').insert({
+        appointment_id: appointment.id,
+        room_id: roomId,
+      });
     }
 
     // Create notification for patient
@@ -155,6 +180,25 @@ export async function bookAppointment(req: AuthRequest, res: Response, next: Nex
       type: 'appointment',
       link: `/appointments/${appointment.id}`,
     });
+
+    // Send confirmation email (fire-and-forget)
+    const { data: patientProfile } = await supabase.from('profiles').select('full_name').eq('id', patientId).single();
+    const { data: { user: authUser } } = await supabase.auth.admin.getUserById(patientId);
+    if (authUser?.email) {
+      const { data: doctorProfile } = await supabase.from('profiles').select('full_name').eq('id', doctor.user_id).single();
+      sendEmail(
+        authUser.email,
+        'Appointment Confirmed - PT Clinic',
+        appointmentConfirmationEmail(
+          patientProfile?.full_name || 'Patient',
+          doctorProfile?.full_name || 'Doctor',
+          body.appointment_date,
+          body.start_time,
+          body.type,
+          fee
+        )
+      );
+    }
 
     res.status(201).json({ appointment });
   } catch (err) {
@@ -175,10 +219,11 @@ export async function listAppointments(req: AuthRequest, res: Response, next: Ne
       .select(`
         *,
         doctors:doctor_id (
-          id, specialization,
+          id, title, specialization, consultation_fee,
           profiles:user_id ( full_name, avatar_url )
         ),
-        departments:department_id ( id, name, slug )
+        departments:department_id ( id, name, slug ),
+        patient_profiles:patient_id ( full_name, phone, avatar_url )
       `, { count: 'exact' })
       .range(offset, offset + limitNum - 1)
       .order('appointment_date', { ascending: false })
@@ -306,21 +351,22 @@ export async function updateAppointment(req: AuthRequest, res: Response, next: N
       updateData.status = 'cancelled';
       updateData.cancellation_reason = body.cancellation_reason || null;
 
-      // If appointment used a bundle, refund the session
-      if (existing.bundle_id) {
-        const { data: bundle } = await supabase
+      // If appointment was covered by a bundle (fees = 0), refund the session
+      if (existing.fees === 0) {
+        const { data: bundles } = await supabase
           .from('patient_bundles')
           .select('*')
-          .eq('id', existing.bundle_id)
-          .single();
+          .eq('patient_id', existing.patient_id)
+          .order('purchased_at', { ascending: false })
+          .limit(1);
 
-        if (bundle) {
+        if (bundles && bundles.length > 0) {
           await supabase
             .from('patient_bundles')
             .update({
-              sessions_remaining: bundle.sessions_remaining + 1,
+              sessions_remaining: bundles[0].sessions_remaining + 1,
             })
-            .eq('id', bundle.id);
+            .eq('id', bundles[0].id);
         }
       }
     }
@@ -386,6 +432,29 @@ export async function updateAppointment(req: AuthRequest, res: Response, next: N
       return;
     }
 
+    // Send cancellation email (fire-and-forget)
+    if (body.status === 'cancelled') {
+      const { data: { user: authUser } } = await supabase.auth.admin.getUserById(existing.patient_id);
+      if (authUser?.email) {
+        const { data: patientProfile } = await supabase.from('profiles').select('full_name').eq('id', existing.patient_id).single();
+        const { data: doctorRec } = await supabase.from('doctors').select('user_id').eq('id', existing.doctor_id).single();
+        if (doctorRec) {
+          const { data: doctorProfile } = await supabase.from('profiles').select('full_name').eq('id', doctorRec.user_id).single();
+          sendEmail(
+            authUser.email,
+            'Appointment Cancelled - PT Clinic',
+            appointmentCancelledEmail(
+              patientProfile?.full_name || 'Patient',
+              doctorProfile?.full_name || 'Doctor',
+              existing.appointment_date,
+              existing.start_time,
+              body.cancellation_reason
+            )
+          );
+        }
+      }
+    }
+
     res.json({ appointment: updated });
   } catch (err) {
     next(err);
@@ -437,6 +506,26 @@ export async function updateAppointmentStatus(req: AuthRequest, res: Response, n
       type: 'appointment',
       link: `/appointments/${id}`,
     });
+
+    // Send status update email (fire-and-forget)
+    const { data: { user: statusAuthUser } } = await supabase.auth.admin.getUserById(existing.patient_id);
+    if (statusAuthUser?.email) {
+      const { data: statusPatientProfile } = await supabase.from('profiles').select('full_name').eq('id', existing.patient_id).single();
+      const { data: statusDoctorRec } = await supabase.from('doctors').select('user_id').eq('id', existing.doctor_id).single();
+      if (statusDoctorRec) {
+        const { data: statusDoctorProfile } = await supabase.from('profiles').select('full_name').eq('id', statusDoctorRec.user_id).single();
+        sendEmail(
+          statusAuthUser.email,
+          'Appointment Updated - PT Clinic',
+          appointmentStatusUpdateEmail(
+            statusPatientProfile?.full_name || 'Patient',
+            statusDoctorProfile?.full_name || 'Doctor',
+            existing.appointment_date,
+            body.status
+          )
+        );
+      }
+    }
 
     res.json({ appointment: updated });
   } catch (err) {

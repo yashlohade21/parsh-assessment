@@ -1,7 +1,13 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import {
   ArrowLeft,
   Building2,
@@ -13,6 +19,7 @@ import {
   MapPin,
   Loader2,
   CheckCircle2,
+  Users,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
@@ -21,6 +28,7 @@ import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { useBookingStore } from '@/stores/booking-store'
 import api from '@/lib/api'
+import type { FamilyMember } from '@/types'
 
 function formatTime(time: string): string {
   const [hours, minutes] = time.split(':').map(Number)
@@ -39,9 +47,29 @@ export function ConfirmBooking() {
     appointmentType,
     setAppointmentType,
     setStep,
+    setAppointmentResult,
+    setFamilyMember,
+    familyMemberId,
+    bookedForName,
+    bookedForRelation,
     reset,
   } = useBookingStore()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [bookingFor, setBookingFor] = useState<'myself' | 'family'>('myself')
+  const [familyMembers, setFamilyMembers] = useState<FamilyMember[]>([])
+  const [loadingFamily, setLoadingFamily] = useState(false)
+
+  useEffect(() => {
+    if (bookingFor === 'family') {
+      setLoadingFamily(true)
+      api.get('/family-members')
+        .then(({ data }) => setFamilyMembers(data.family_members))
+        .catch(() => toast.error('Failed to load family members'))
+        .finally(() => setLoadingFamily(false))
+    } else {
+      setFamilyMember(null, null, null)
+    }
+  }, [bookingFor, setFamilyMember])
 
   const handleConfirm = async () => {
     if (!doctor || !department || !date || !timeSlot) {
@@ -51,19 +79,37 @@ export function ConfirmBooking() {
 
     try {
       setIsSubmitting(true)
-      await api.post('/appointments', {
+      const payload: Record<string, string> = {
         doctor_id: doctor.id,
         department_id: department.id,
         appointment_date: format(date, 'yyyy-MM-dd'),
         start_time: timeSlot.start_time,
         type: appointmentType,
-      })
+      }
+      if (familyMemberId) payload.family_member_id = familyMemberId
+      if (bookedForName) payload.booked_for_name = bookedForName
+      if (bookedForRelation) payload.booked_for_relation = bookedForRelation
 
-      toast.success('Appointment booked successfully!', {
-        description: `Your appointment with ${doctor.title} ${doctor.full_name} has been confirmed.`,
-      })
-      reset()
-      router.push('/patient/appointments')
+      const { data } = await api.post('/appointments', payload)
+
+      const appointment = data.appointment
+      const fees = appointment.fees ?? 0
+
+      if (fees > 0) {
+        // Store appointment details and go to payment step
+        setAppointmentResult(appointment.id, fees)
+        toast.success('Appointment created! Please complete payment.', {
+          description: `Your appointment with ${doctor.title} ${doctor.full_name} is pending payment.`,
+        })
+        setStep(6)
+      } else {
+        // Bundle covered or free — skip payment
+        toast.success('Appointment booked successfully!', {
+          description: `Your appointment with ${doctor.title} ${doctor.full_name} has been confirmed.`,
+        })
+        reset()
+        router.push('/patient/appointments')
+      }
     } catch (err: unknown) {
       const message =
         (err as Record<string, Record<string, Record<string, string>>>)?.response?.data?.message ||
@@ -96,6 +142,98 @@ export function ConfirmBooking() {
             Review the details below and confirm your appointment.
           </p>
         </div>
+      </div>
+
+      {/* Booking For section */}
+      <div className="rounded-xl border bg-card p-5 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-100 text-teal-600 dark:bg-teal-900 dark:text-teal-300">
+            <Users className="h-4.5 w-4.5" />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Booking For</p>
+            <p className="font-medium">
+              {bookingFor === 'myself'
+                ? 'Myself'
+                : bookedForName
+                  ? `${bookedForName} (${bookedForRelation})`
+                  : 'Select a family member'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => setBookingFor('myself')}
+            className={`flex-1 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
+              bookingFor === 'myself'
+                ? 'border-teal-600 bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300'
+                : 'border-border hover:bg-muted/50'
+            }`}
+            disabled={isSubmitting}
+          >
+            Myself
+          </button>
+          <button
+            type="button"
+            onClick={() => setBookingFor('family')}
+            className={`flex-1 rounded-lg border px-4 py-2.5 text-sm font-medium transition-colors ${
+              bookingFor === 'family'
+                ? 'border-teal-600 bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300'
+                : 'border-border hover:bg-muted/50'
+            }`}
+            disabled={isSubmitting}
+          >
+            Family Member
+          </button>
+        </div>
+
+        {bookingFor === 'family' && (
+          <div className="space-y-3">
+            {loadingFamily ? (
+              <div className="flex items-center justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : familyMembers.length === 0 ? (
+              <div className="rounded-lg border border-dashed p-4 text-center">
+                <p className="text-sm text-muted-foreground">No family members added yet.</p>
+                <Link
+                  href="/patient/family"
+                  className="mt-2 inline-block text-sm font-medium text-teal-600 hover:underline"
+                >
+                  Add Family Member
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {familyMembers.map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    onClick={() =>
+                      setFamilyMember(member.id, member.full_name, member.relationship)
+                    }
+                    className={`flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
+                      familyMemberId === member.id
+                        ? 'border-teal-600 bg-teal-50 dark:bg-teal-950'
+                        : 'border-border hover:bg-muted/50'
+                    }`}
+                    disabled={isSubmitting}
+                  >
+                    <UserRound className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    <div>
+                      <p className="font-medium">{member.full_name}</p>
+                      <p className="text-xs text-muted-foreground capitalize">
+                        {member.relationship}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Summary card */}

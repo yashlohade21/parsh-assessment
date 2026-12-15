@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect } from 'react'
@@ -15,8 +20,8 @@ import { Sidebar, type SidebarItem } from '@/components/layout/sidebar'
 const sidebarItems: SidebarItem[] = [
   { label: 'Dashboard', href: '/doctor', icon: LayoutDashboard },
   { label: 'Appointments', href: '/doctor/appointments', icon: Calendar },
-  { label: 'Write Record', href: '/doctor/records', icon: FilePlus },
-  { label: 'Write Prescription', href: '/doctor/prescriptions', icon: Pill },
+  { label: 'Write Record', href: '/doctor/records/new', icon: FilePlus },
+  { label: 'Write Prescription', href: '/doctor/prescriptions/new', icon: Pill },
   { label: 'Availability', href: '/doctor/availability', icon: Clock },
 ]
 

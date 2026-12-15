@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState, useCallback } from 'react'
@@ -91,7 +96,11 @@ export default function BundlesPage() {
         api.get('/admin/bundles'),
         api.get('/admin/departments'),
       ])
-      setBundles(bundlesRes.data.bundles || [])
+      const rawBundles = bundlesRes.data.bundles || []
+      setBundles(rawBundles.map((b: any) => ({
+        ...b,
+        department: b.departments || b.department || null,
+      })))
       setDepartments(deptsRes.data.departments || [])
     } catch {
       toast.error('Failed to load bundles')

@@ -1,4 +1,9 @@
 /**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
+/**
  * Normalize API response data to flatten nested joins from Supabase.
  *
  * Supabase PostgREST returns FK joins using TABLE names as keys:

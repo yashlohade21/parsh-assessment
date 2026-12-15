@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -18,6 +23,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import api from '@/lib/api'
+import { normalizeAppointments } from '@/lib/normalize'
 import { useAuth } from '@/hooks/use-auth'
 import type { Appointment } from '@/types'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -106,7 +112,7 @@ export default function NewPrescription() {
     try {
       setLoading(true)
       const { data } = await api.get('/appointments?role=doctor')
-      const allAppointments: Appointment[] = data.appointments || []
+      const allAppointments: Appointment[] = normalizeAppointments(data.appointments || [])
       // Show confirmed and completed appointments for prescriptions
       const eligible = allAppointments.filter(
         (a) => a.status === 'confirmed' || a.status === 'completed'
@@ -140,7 +146,7 @@ export default function NewPrescription() {
           dosage: m.dosage,
           frequency: m.frequency,
           duration: m.duration,
-          instructions: m.instructions || '',
+          notes: m.instructions || '',
         })),
         notes: data.notes || '',
       })

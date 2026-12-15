@@ -1,19 +1,27 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { format, parseISO } from 'date-fns'
 import { toast } from 'sonner'
 import {
   Calendar,
   X,
   RefreshCw,
+  RotateCcw,
   AlertTriangle,
   Video,
   MapPin,
   Loader2,
 } from 'lucide-react'
 
+import { useBookingStore } from '@/stores/booking-store'
 import api from '@/lib/api'
 import { normalizeAppointments } from '@/lib/normalize'
 import { useAuth } from '@/hooks/use-auth'
@@ -94,6 +102,8 @@ type TabValue = 'all' | 'upcoming' | 'completed' | 'cancelled'
 
 export default function AppointmentsPage() {
   const { isLoading: authLoading } = useAuth()
+  const router = useRouter()
+  const prefill = useBookingStore((s) => s.prefill)
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<TabValue>('all')
@@ -160,6 +170,19 @@ export default function AppointmentsPage() {
 
   const canReschedule = (apt: Appointment) => {
     return apt.status === 'pending' || apt.status === 'confirmed'
+  }
+
+  const canRebook = (apt: Appointment) => {
+    return apt.status === 'completed' || apt.status === 'cancelled'
+  }
+
+  const handleRebook = (apt: Appointment) => {
+    if (!apt.doctor || !apt.department) {
+      toast.error('Missing doctor or department info for rebooking')
+      return
+    }
+    prefill(apt.department, apt.doctor)
+    router.push('/book')
   }
 
   return (
@@ -261,6 +284,29 @@ export default function AppointmentsPage() {
                             >
                               <X className="h-4 w-4" />
                             </Button>
+                          )}
+                          {canRebook(apt) && (
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              title="Rebook"
+                              className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                              onClick={() => handleRebook(apt)}
+                            >
+                              <RotateCcw className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {apt.type === 'telehealth' && apt.status === 'confirmed' && (
+                            <Link href={`/telehealth/${apt.id}`}>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                title="Join Video Call"
+                                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                              >
+                                <Video className="h-4 w-4" />
+                              </Button>
+                            </Link>
                           )}
                           {apt.status === 'cancelled' && apt.cancellation_reason && (
                             <span

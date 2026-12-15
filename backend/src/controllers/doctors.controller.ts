@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 import { Response, NextFunction } from 'express';
 import { supabase } from '../lib/supabase';
 import { parse, format, addMinutes, isBefore, isEqual } from 'date-fns';

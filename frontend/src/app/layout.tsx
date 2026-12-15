@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'

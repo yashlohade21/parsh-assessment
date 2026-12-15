@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 "use client"
 
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch"

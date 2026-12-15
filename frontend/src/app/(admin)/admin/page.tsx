@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -7,6 +12,7 @@ import { Users, Stethoscope, Calendar, DollarSign, Plus, Building2, BarChart3 } 
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { toast } from 'sonner'
 import api from '@/lib/api'
+import { normalizeAppointments } from '@/lib/normalize'
 import type { AdminStats, Appointment } from '@/types'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -36,6 +42,7 @@ const statusColor: Record<string, 'default' | 'secondary' | 'destructive' | 'out
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminStats | null>(null)
+  const [recentAppointments, setRecentAppointments] = useState<Appointment[]>([])
   const [revenueData, setRevenueData] = useState<RevenueData[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -46,8 +53,14 @@ export default function AdminDashboardPage() {
           api.get('/admin/stats'),
           api.get('/admin/reports'),
         ])
-        setStats(statsRes.data)
-        setRevenueData(reportsRes.data.monthlyRevenue || [])
+        // Backend returns { stats: { total_patients, ... }, recent_appointments: [...] }
+        setStats(statsRes.data.stats || null)
+        setRecentAppointments(
+          normalizeAppointments(statsRes.data.recent_appointments || [])
+        )
+        // Backend returns { revenue: { total, completed, ... }, ... }
+        // monthlyRevenue as an array is not available yet, use empty array
+        setRevenueData(reportsRes.data.monthly_revenue || reportsRes.data.monthlyRevenue || [])
       } catch {
         toast.error('Failed to load dashboard data')
       } finally {
@@ -64,28 +77,28 @@ export default function AdminDashboardPage() {
   const statCards = [
     {
       label: 'Total Patients',
-      value: stats?.totalPatients ?? 0,
+      value: stats?.total_patients ?? 0,
       icon: Users,
       color: 'text-blue-600',
       bg: 'bg-blue-50 dark:bg-blue-950/30',
     },
     {
       label: 'Total Doctors',
-      value: stats?.totalDoctors ?? 0,
+      value: stats?.total_doctors ?? 0,
       icon: Stethoscope,
       color: 'text-emerald-600',
       bg: 'bg-emerald-50 dark:bg-emerald-950/30',
     },
     {
       label: "Today's Appointments",
-      value: stats?.todayAppointments ?? 0,
+      value: stats?.appointments_today ?? 0,
       icon: Calendar,
       color: 'text-purple-600',
       bg: 'bg-purple-50 dark:bg-purple-950/30',
     },
     {
       label: 'Monthly Revenue',
-      value: `$${(stats?.monthlyRevenue ?? 0).toLocaleString()}`,
+      value: `$${(stats?.monthly_revenue ?? 0).toLocaleString()}`,
       icon: DollarSign,
       color: 'text-amber-600',
       bg: 'bg-amber-50 dark:bg-amber-950/30',
@@ -187,10 +200,10 @@ export default function AdminDashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Recent Appointments</CardTitle>
-            <CardDescription>Last 10 appointments across all doctors</CardDescription>
+            <CardDescription>Last 5 appointments across all doctors</CardDescription>
           </CardHeader>
           <CardContent>
-            {stats?.recentAppointments && stats.recentAppointments.length > 0 ? (
+            {recentAppointments.length > 0 ? (
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -201,7 +214,7 @@ export default function AdminDashboardPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {stats.recentAppointments.slice(0, 10).map((apt: Appointment) => (
+                  {recentAppointments.slice(0, 10).map((apt: Appointment) => (
                     <TableRow key={apt.id}>
                       <TableCell className="font-medium">
                         {apt.patient?.full_name || 'N/A'}

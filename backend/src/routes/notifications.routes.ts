@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 import express from 'express';
 import { listNotifications, markAsRead, markAllAsRead } from '../controllers/notifications.controller';
 import { authenticate } from '../middleware/auth';

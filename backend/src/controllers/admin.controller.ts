@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { supabase } from '../lib/supabase';
@@ -18,7 +23,6 @@ const updateUserSchema = z.object({
   full_name: z.string().optional(),
   role: z.enum(['patient', 'doctor', 'admin']).optional(),
   phone: z.string().optional(),
-  is_active: z.boolean().optional(),
 });
 
 const createDoctorSchema = z.object({
@@ -102,13 +106,13 @@ export async function getStats(req: AuthRequest, res: Response, next: NextFuncti
     // Monthly revenue
     const { data: monthlyAppointments } = await supabase
       .from('appointments')
-      .select('fee')
+      .select('fees')
       .gte('appointment_date', monthStart)
       .lte('appointment_date', monthEnd)
       .in('status', ['completed', 'confirmed', 'pending']);
 
     const monthlyRevenue = (monthlyAppointments || []).reduce(
-      (sum, a) => sum + (a.fee || 0), 0
+      (sum, a) => sum + (a.fees || 0), 0
     );
 
     // Total appointments this month
@@ -129,9 +133,9 @@ export async function getStats(req: AuthRequest, res: Response, next: NextFuncti
     const { data: recentAppointments } = await supabase
       .from('appointments')
       .select(`
-        id, appointment_date, start_time, status, fee,
+        id, appointment_date, start_time, status, fees,
         patient_profiles:patient_id ( full_name ),
-        doctors:doctor_id ( profiles:user_id ( full_name ) )
+        doctors:doctor_id ( id, title, specialization, profiles:user_id ( full_name ) )
       `)
       .order('created_at', { ascending: false })
       .limit(5);
@@ -268,19 +272,15 @@ export async function deleteUser(req: AuthRequest, res: Response, next: NextFunc
   try {
     const id = req.params.id as string;
 
-    // Soft delete: deactivate profile
-    const { error: profileError } = await supabase
-      .from('profiles')
-      .update({ is_active: false, updated_at: new Date().toISOString() })
-      .eq('id', id);
+    // Ban user in auth (soft delete - effectively deactivates the account)
+    const { error: banError } = await supabase.auth.admin.updateUserById(id, {
+      ban_duration: '876000h', // ~100 years
+    });
 
-    if (profileError) {
-      next({ status: 500, message: profileError.message });
+    if (banError) {
+      next({ status: 500, message: banError.message });
       return;
     }
-
-    // Ban user in auth
-    await supabase.auth.admin.updateUserById(id, { ban_duration: '876000h' }); // ~100 years
 
     res.json({ message: 'User deactivated' });
   } catch (err) {
@@ -604,7 +604,7 @@ export async function adminListAppointments(req: AuthRequest, res: Response, nex
         *,
         patient_profiles:patient_id ( full_name ),
         doctors:doctor_id (
-          id, specialization,
+          id, title, specialization, consultation_fee,
           profiles:user_id ( full_name )
         ),
         departments:department_id ( id, name )

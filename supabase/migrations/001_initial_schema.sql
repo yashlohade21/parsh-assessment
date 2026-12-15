@@ -1,3 +1,6 @@
+-- Copyright (c) 2026 Yash Lohade. All rights reserved.
+-- Unauthorized copying or distribution is strictly prohibited.
+
 -- ============================================================
 -- PT-Clinic: Multi-Specialty Physiotherapy Platform
 -- Initial Schema Migration

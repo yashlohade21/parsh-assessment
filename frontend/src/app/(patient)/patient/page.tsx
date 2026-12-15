@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -95,7 +100,16 @@ export default function PatientDashboard() {
           },
         }
         setDashboard(dashData)
-        setBundles(bundlesRes.data.bundles || [])
+        // Backend returns { active_bundles, expired_bundles, total }
+        // Each bundle has bundle_packages (Supabase FK key) instead of bundle
+        const rawBundles = bundlesRes.data.active_bundles || bundlesRes.data.bundles || []
+        setBundles(rawBundles.map((b: any) => ({
+          ...b,
+          bundle: b.bundle_packages ? {
+            ...b.bundle_packages,
+            department: b.bundle_packages.departments || b.bundle_packages.department || null,
+          } : b.bundle || null,
+        })))
       } catch {
         toast.error('Failed to load dashboard data')
       } finally {

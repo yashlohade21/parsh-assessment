@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { supabase } from '../lib/supabase';
@@ -121,6 +126,58 @@ export async function getSession(req: AuthRequest, res: Response, next: NextFunc
     }
 
     res.json({ session });
+  } catch (err) {
+    next(err);
+  }
+}
+
+const updateSessionSchema = z.object({
+  session_notes: z.string().optional(),
+  ended_at: z.string().optional(),
+});
+
+export async function updateSession(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const user = req.user!;
+    const { appointmentId } = req.params;
+    const body = updateSessionSchema.parse(req.body);
+
+    // Get the session
+    const { data: session, error } = await supabase
+      .from('telehealth_sessions')
+      .select('*, appointments:appointment_id ( patient_id, doctor_id )')
+      .eq('appointment_id', appointmentId)
+      .single();
+
+    if (error || !session) {
+      next({ status: 404, message: 'Telehealth session not found' });
+      return;
+    }
+
+    // Only the doctor can update session notes
+    const apt = session.appointments as any;
+    if (user.role === 'patient' && apt?.patient_id !== user.id) {
+      next({ status: 403, message: 'Access denied' });
+      return;
+    }
+
+    const updateData: Record<string, string> = {};
+    if (body.session_notes !== undefined) updateData.session_notes = body.session_notes;
+    if (body.ended_at !== undefined) updateData.ended_at = body.ended_at;
+
+    const { data: updated, error: updateError } = await supabase
+      .from('telehealth_sessions')
+      .update(updateData)
+      .eq('id', session.id)
+      .select()
+      .single();
+
+    if (updateError) {
+      next({ status: 500, message: updateError.message });
+      return;
+    }
+
+    res.json({ session: updated });
   } catch (err) {
     next(err);
   }

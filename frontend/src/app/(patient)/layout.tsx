@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect } from 'react'
@@ -8,6 +13,7 @@ import {
   FileText,
   Pill,
   User,
+  Users,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { Sidebar, type SidebarItem } from '@/components/layout/sidebar'
@@ -17,6 +23,7 @@ const sidebarItems: SidebarItem[] = [
   { label: 'Appointments', href: '/patient/appointments', icon: Calendar },
   { label: 'Medical Records', href: '/patient/records', icon: FileText },
   { label: 'Prescriptions', href: '/patient/prescriptions', icon: Pill },
+  { label: 'Family', href: '/patient/family', icon: Users },
   { label: 'Profile', href: '/patient/profile', icon: User },
 ]
 

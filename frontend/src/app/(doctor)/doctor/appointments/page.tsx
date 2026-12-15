@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -18,6 +23,7 @@ import {
   X,
 } from 'lucide-react'
 import api from '@/lib/api'
+import { normalizeAppointments } from '@/lib/normalize'
 import { useAuth } from '@/hooks/use-auth'
 import type { Appointment } from '@/types'
 import { Card, CardContent } from '@/components/ui/card'
@@ -67,7 +73,7 @@ export default function DoctorAppointments() {
     try {
       setLoading(true)
       const { data } = await api.get('/appointments?role=doctor')
-      setAppointments(data.appointments || [])
+      setAppointments(normalizeAppointments(data.appointments || []))
     } catch {
       toast.error('Failed to load appointments')
     } finally {

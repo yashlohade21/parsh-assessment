@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 import type { Request } from 'express';
 
 export interface User {
@@ -16,26 +21,26 @@ export interface Department {
   name: string;
   slug: string;
   description: string | null;
-  icon: string | null;
+  icon_url: string | null;
   is_active: boolean;
+  display_order: number;
   created_at: string;
-  updated_at: string;
 }
 
 export interface Doctor {
   id: string;
   user_id: string;
   department_id: string;
-  specialization: string;
-  qualifications: string[];
+  title: string | null;
+  specialization: string | null;
   bio: string | null;
-  consultation_fee: number;
-  follow_up_fee: number;
-  slot_duration: number; // minutes
+  experience_years: number | null;
+  consultation_fee: number | null;
+  follow_up_fee: number | null;
   is_active: boolean;
-  avatar_url: string | null;
+  rating: number;
+  total_ratings: number;
   created_at: string;
-  updated_at: string;
 }
 
 export interface DoctorAvailability {
@@ -44,7 +49,8 @@ export interface DoctorAvailability {
   day_of_week: number; // 0=Sunday, 6=Saturday
   start_time: string;  // "09:00"
   end_time: string;    // "17:00"
-  is_available: boolean;
+  slot_duration_minutes: number;
+  is_active: boolean;
 }
 
 export interface Appointment {
@@ -55,12 +61,12 @@ export interface Appointment {
   appointment_date: string;
   start_time: string;
   end_time: string;
-  status: 'scheduled' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled' | 'no_show';
-  type: 'consultation' | 'follow_up' | 'telehealth';
-  fee: number;
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled' | 'no_show';
+  type: 'in_person' | 'telehealth';
+  fees: number;
+  payment_status: string;
   notes: string | null;
   cancellation_reason: string | null;
-  bundle_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -69,26 +75,36 @@ export interface MedicalRecord {
   id: string;
   patient_id: string;
   doctor_id: string;
-  appointment_id: string | null;
-  diagnosis: string;
+  appointment_id: string;
+  diagnosis: string | null;
   treatment_plan: string | null;
   notes: string | null;
-  attachments: string[];
+  attachments: unknown[];
   created_at: string;
   updated_at: string;
+}
+
+export interface MedicalRecordVersion {
+  id: string;
+  record_id: string;
+  diagnosis: string | null;
+  treatment_plan: string | null;
+  notes: string | null;
+  changed_by: string;
+  version_number: number;
+  created_at: string;
 }
 
 export interface Prescription {
   id: string;
   patient_id: string;
   doctor_id: string;
-  appointment_id: string | null;
+  appointment_id: string;
   medications: PrescriptionMedication[];
-  instructions: string | null;
+  notes: string | null;
   is_released: boolean;
   released_at: string | null;
   created_at: string;
-  updated_at: string;
 }
 
 export interface PrescriptionMedication {
@@ -104,12 +120,11 @@ export interface BundlePackage {
   name: string;
   description: string | null;
   department_id: string | null;
-  total_sessions: number;
+  session_count: number;
   price: number;
-  validity_days: number;
+  discount_pct: number;
   is_active: boolean;
   created_at: string;
-  updated_at: string;
 }
 
 export interface PatientBundle {
@@ -117,10 +132,8 @@ export interface PatientBundle {
   patient_id: string;
   bundle_id: string;
   sessions_remaining: number;
-  sessions_used: number;
   purchased_at: string;
-  expires_at: string;
-  is_active: boolean;
+  expires_at: string | null;
 }
 
 export interface Notification {
@@ -130,20 +143,17 @@ export interface Notification {
   message: string;
   type: 'appointment' | 'prescription' | 'general' | 'reminder' | 'bundle';
   is_read: boolean;
-  metadata: Record<string, unknown> | null;
+  link: string | null;
   created_at: string;
 }
 
 export interface TelehealthSession {
   id: string;
   appointment_id: string;
-  room_name: string;
-  room_url: string | null;
-  provider: string;
-  status: 'waiting' | 'active' | 'ended';
+  room_id: string;
   started_at: string | null;
   ended_at: string | null;
-  created_at: string;
+  session_notes: string | null;
 }
 
 export interface TimeSlot {

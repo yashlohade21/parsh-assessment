@@ -1,6 +1,11 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { format, parseISO } from 'date-fns'
 import { toast } from 'sonner'
 import {
@@ -13,15 +18,21 @@ import {
   Paperclip,
   ClipboardList,
   NotebookPen,
+  History,
+  Loader2,
+  User,
 } from 'lucide-react'
 
 import api from '@/lib/api'
+import { normalizeMedicalRecords } from '@/lib/normalize'
 import { useAuth } from '@/hooks/use-auth'
-import type { MedicalRecord } from '@/types'
+import type { MedicalRecord, MedicalRecordVersion } from '@/types'
 
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Badge } from '@/components/ui/badge'
 
 function RecordsSkeleton() {
   return (
@@ -34,18 +45,111 @@ function RecordsSkeleton() {
   )
 }
 
+function VersionHistoryPanel({ recordId }: { recordId: string }) {
+  const [versions, setVersions] = useState<MedicalRecordVersion[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    async function fetchVersions() {
+      try {
+        const { data } = await api.get(`/medical-records/${recordId}/versions`)
+        setVersions(data.versions || [])
+      } catch {
+        toast.error('Failed to load version history')
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchVersions()
+  }, [recordId])
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-6">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <span className="ml-2 text-sm text-muted-foreground">Loading history...</span>
+      </div>
+    )
+  }
+
+  if (versions.length === 0) {
+    return (
+      <div className="rounded-lg border border-dashed border-gray-200 bg-gray-50 p-4 text-center">
+        <History className="mx-auto mb-1 h-5 w-5 text-gray-400" />
+        <p className="text-sm text-muted-foreground">
+          No previous versions. This record has not been edited.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      {versions.map((version) => (
+        <div
+          key={version.id}
+          className="rounded-lg border border-gray-200 bg-gray-50/50 p-4 space-y-3"
+        >
+          {/* Version header */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-xs font-mono">
+                v{version.version_number}
+              </Badge>
+              <span className="text-xs text-muted-foreground">
+                {format(parseISO(version.created_at), 'MMM d, yyyy h:mm a')}
+              </span>
+            </div>
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <User className="h-3 w-3" />
+              {version.editor?.full_name || 'Unknown'}
+            </div>
+          </div>
+
+          {/* Version content */}
+          <div className="space-y-2 pl-1">
+            {version.diagnosis && (
+              <div>
+                <p className="text-xs font-medium text-gray-500">Diagnosis</p>
+                <p className="text-sm text-muted-foreground">{version.diagnosis}</p>
+              </div>
+            )}
+            {version.treatment_plan && (
+              <div>
+                <p className="text-xs font-medium text-gray-500">Treatment Plan</p>
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                  {version.treatment_plan}
+                </p>
+              </div>
+            )}
+            {version.notes && (
+              <div>
+                <p className="text-xs font-medium text-gray-500">Notes</p>
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                  {version.notes}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function MedicalRecordsPage() {
   const { isLoading: authLoading } = useAuth()
   const [records, setRecords] = useState<MedicalRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set())
+  const [versionOpenIds, setVersionOpenIds] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     async function fetchRecords() {
       try {
         const { data } = await api.get('/medical-records')
-        setRecords(data.records || [])
+        setRecords(normalizeMedicalRecords(data.records || []))
       } catch {
         toast.error('Failed to load medical records')
       } finally {
@@ -58,8 +162,26 @@ export default function MedicalRecordsPage() {
     }
   }, [authLoading])
 
-  const toggleExpanded = (id: string) => {
+  const toggleExpanded = useCallback((id: string) => {
     setExpandedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) {
+        next.delete(id)
+        // Also close version panel when collapsing the record
+        setVersionOpenIds((vPrev) => {
+          const vNext = new Set(vPrev)
+          vNext.delete(id)
+          return vNext
+        })
+      } else {
+        next.add(id)
+      }
+      return next
+    })
+  }, [])
+
+  const toggleVersions = useCallback((id: string) => {
+    setVersionOpenIds((prev) => {
       const next = new Set(prev)
       if (next.has(id)) {
         next.delete(id)
@@ -68,7 +190,7 @@ export default function MedicalRecordsPage() {
       }
       return next
     })
-  }
+  }, [])
 
   const filteredRecords = records.filter((record) => {
     if (!search.trim()) return true
@@ -121,6 +243,7 @@ export default function MedicalRecordsPage() {
         <div className="space-y-3">
           {filteredRecords.map((record) => {
             const isExpanded = expandedIds.has(record.id)
+            const isVersionOpen = versionOpenIds.has(record.id)
             return (
               <Card
                 key={record.id}
@@ -145,6 +268,11 @@ export default function MedicalRecordsPage() {
                               <Calendar className="h-3 w-3" />
                               {format(parseISO(record.created_at), 'MMM d, yyyy')}
                             </span>
+                            {record.updated_at && record.updated_at !== record.created_at && (
+                              <span className="text-xs text-amber-600">
+                                (edited)
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -236,6 +364,30 @@ export default function MedicalRecordsPage() {
                               </div>
                             ))}
                           </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Version History Toggle */}
+                    <div className="border-t pt-3">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-2 text-muted-foreground hover:text-foreground"
+                        onClick={() => toggleVersions(record.id)}
+                      >
+                        <History className="h-4 w-4" />
+                        {isVersionOpen ? 'Hide' : 'Show'} Version History
+                        {isVersionOpen ? (
+                          <ChevronUp className="h-3 w-3" />
+                        ) : (
+                          <ChevronDown className="h-3 w-3" />
+                        )}
+                      </Button>
+
+                      {isVersionOpen && (
+                        <div className="mt-3">
+                          <VersionHistoryPanel recordId={record.id} />
                         </div>
                       )}
                     </div>

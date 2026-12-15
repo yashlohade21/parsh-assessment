@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 import express from 'express';
 import { listDoctors, getDoctorById, getAvailableSlots } from '../controllers/doctors.controller';
 

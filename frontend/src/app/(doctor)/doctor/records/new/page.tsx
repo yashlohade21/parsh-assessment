@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -17,6 +22,7 @@ import {
   CheckCircle2,
 } from 'lucide-react'
 import api from '@/lib/api'
+import { normalizeAppointments } from '@/lib/normalize'
 import { useAuth } from '@/hooks/use-auth'
 import type { Appointment } from '@/types'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -79,7 +85,7 @@ export default function NewMedicalRecord() {
     try {
       setLoading(true)
       const { data } = await api.get('/appointments?role=doctor')
-      const allAppointments: Appointment[] = data.appointments || []
+      const allAppointments: Appointment[] = normalizeAppointments(data.appointments || [])
       // Show completed appointments (doctor would write records for completed appointments)
       const eligible = allAppointments.filter(
         (a) => a.status === 'completed'
@@ -105,6 +111,7 @@ export default function NewMedicalRecord() {
     try {
       setSubmitting(true)
       await api.post('/medical-records', {
+        patient_id: selectedAppointment!.patient_id,
         appointment_id: selectedAppointmentId,
         diagnosis: data.diagnosis,
         treatment_plan: data.treatment_plan,

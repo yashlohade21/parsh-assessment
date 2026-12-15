@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 export type UserRole = 'patient' | 'doctor' | 'admin';
 
 export interface User {
@@ -86,7 +91,20 @@ export interface MedicalRecord {
   notes: string | null;
   attachments: unknown[];
   created_at: string;
+  updated_at?: string;
   doctor?: Doctor;
+}
+
+export interface MedicalRecordVersion {
+  id: string;
+  record_id: string;
+  diagnosis: string | null;
+  treatment_plan: string | null;
+  notes: string | null;
+  changed_by: string;
+  version_number: number;
+  created_at: string;
+  editor?: { full_name: string };
 }
 
 export interface Prescription {
@@ -150,6 +168,18 @@ export interface TelehealthSession {
   started_at: string | null;
   ended_at: string | null;
   session_notes: string | null;
+}
+
+export interface FamilyMember {
+  id: string;
+  patient_id: string;
+  full_name: string;
+  relationship: string;
+  date_of_birth?: string;
+  gender?: string;
+  phone?: string;
+  notes?: string;
+  created_at: string;
 }
 
 export interface AdminStats {

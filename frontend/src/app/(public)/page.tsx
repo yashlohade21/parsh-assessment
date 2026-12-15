@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
@@ -344,7 +349,7 @@ export default function HomePage() {
               <Button
                 variant="outline"
                 size="lg"
-                className="h-12 gap-2 border-white/30 px-8 text-base text-white hover:bg-white/10"
+                className="h-12 gap-2 border-2 border-white bg-transparent px-8 text-base text-white hover:bg-white/20"
               >
                 <Phone className="size-5" />
                 Call Us Now

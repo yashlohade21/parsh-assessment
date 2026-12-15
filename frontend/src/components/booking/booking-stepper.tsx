@@ -1,3 +1,8 @@
+/**
+ * Copyright (c) 2026 Yash Lohade. All rights reserved.
+ * Unauthorized copying or distribution is strictly prohibited.
+ */
+
 'use client'
 
 import {
@@ -6,6 +11,7 @@ import {
   CalendarDays,
   Clock,
   CheckCircle2,
+  CreditCard,
   Check,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -17,14 +23,16 @@ const steps = [
   { number: 3, label: 'Date', icon: CalendarDays },
   { number: 4, label: 'Time', icon: Clock },
   { number: 5, label: 'Confirm', icon: CheckCircle2 },
+  { number: 6, label: 'Payment', icon: CreditCard },
 ]
 
 export function BookingStepper() {
   const { step, setStep } = useBookingStore()
 
   const handleStepClick = (targetStep: number) => {
-    // Only allow navigating back to completed steps
-    if (targetStep < step) {
+    // Only allow navigating back to completed steps, but not from payment step
+    // (appointment is already created at that point)
+    if (targetStep < step && step < 6) {
       setStep(targetStep)
     }
   }
