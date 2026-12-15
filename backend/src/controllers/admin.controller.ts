@@ -613,7 +613,14 @@ export async function adminListAppointments(req: AuthRequest, res: Response, nex
       .order('appointment_date', { ascending: false })
       .order('start_time', { ascending: false });
 
-    if (status) query = query.eq('status', status as string);
+    if (status) {
+      const statusStr = status as string;
+      if (statusStr.includes(',')) {
+        query = query.in('status', statusStr.split(',').map(s => s.trim()));
+      } else {
+        query = query.eq('status', statusStr);
+      }
+    }
     if (date_from) query = query.gte('appointment_date', date_from as string);
     if (date_to) query = query.lte('appointment_date', date_to as string);
     if (doctor_id) query = query.eq('doctor_id', doctor_id as string);
@@ -651,21 +658,21 @@ export async function getReports(req: AuthRequest, res: Response, next: NextFunc
     // Revenue report
     const { data: revenueData } = await supabase
       .from('appointments')
-      .select('fee, appointment_date, status, department_id')
+      .select('fees, appointment_date, status, department_id')
       .gte('appointment_date', monthStart)
       .lte('appointment_date', monthEnd)
       .in('status', ['completed', 'confirmed', 'pending']);
 
-    const totalRevenue = (revenueData || []).reduce((sum, a) => sum + (a.fee || 0), 0);
+    const totalRevenue = (revenueData || []).reduce((sum, a) => sum + (a.fees || 0), 0);
     const completedRevenue = (revenueData || [])
       .filter((a) => a.status === 'completed')
-      .reduce((sum, a) => sum + (a.fee || 0), 0);
+      .reduce((sum, a) => sum + (a.fees || 0), 0);
 
     // Revenue by department
     const revenueByDept: Record<string, number> = {};
     for (const a of revenueData || []) {
       const dept = a.department_id || 'unknown';
-      revenueByDept[dept] = (revenueByDept[dept] || 0) + (a.fee || 0);
+      revenueByDept[dept] = (revenueByDept[dept] || 0) + (a.fees || 0);
     }
 
     // Utilization report - appointments per doctor

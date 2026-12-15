@@ -153,9 +153,15 @@ export interface TelehealthSession {
 }
 
 export interface AdminStats {
-  totalPatients: number;
-  totalDoctors: number;
-  todayAppointments: number;
-  monthlyRevenue: number;
-  recentAppointments: Appointment[];
+  total_patients: number;
+  total_doctors: number;
+  appointments_today: number;
+  monthly_revenue: number;
+  monthly_appointments: number;
+  active_bundles: number;
+}
+
+export interface AdminDashboardResponse {
+  stats: AdminStats;
+  recent_appointments: Appointment[];
 }

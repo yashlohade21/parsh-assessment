@@ -7,13 +7,8 @@ import type { AuthRequest } from '../types';
 const updateProfileSchema = z.object({
   full_name: z.string().min(1).optional(),
   phone: z.string().optional(),
-  date_of_birth: z.string().optional(),
+  dob: z.string().optional(),
   gender: z.enum(['male', 'female', 'other']).optional(),
-  address: z.string().optional(),
-  emergency_contact_name: z.string().optional(),
-  emergency_contact_phone: z.string().optional(),
-  blood_group: z.string().optional(),
-  allergies: z.array(z.string()).optional(),
   avatar_url: z.string().url().optional(),
 });
 

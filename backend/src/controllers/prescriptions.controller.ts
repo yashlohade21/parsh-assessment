@@ -99,7 +99,7 @@ export async function createPrescription(req: AuthRequest, res: Response, next: 
         doctor_id: doctorRec.id,
         appointment_id: body.appointment_id || null,
         medications: body.medications,
-        instructions: body.instructions || null,
+        notes: body.instructions || null,
         is_released: false,
       })
       .select()

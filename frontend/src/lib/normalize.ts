@@ -1,12 +1,19 @@
 /**
  * Normalize API response data to flatten nested joins from Supabase.
  *
- * The backend returns doctors with nested `profiles` and `departments` objects,
- * but the frontend types expect `full_name`, `avatar_url`, and `department`
- * at the top level of the Doctor object.
+ * Supabase PostgREST returns FK joins using TABLE names as keys:
+ *   - doctors:doctor_id  -> { id, specialization, profiles: { full_name, avatar_url } }
+ *   - departments:department_id -> { id, name, slug }
+ *   - patient_profiles:patient_id -> { full_name, phone, avatar_url }
+ *
+ * The frontend expects flattened structures:
+ *   - doctor: { full_name, specialization, title, ... }
+ *   - department: { name, ... }
+ *   - patient: { full_name, ... }
  */
 
 export function normalizeDoctor(doc: any): any {
+  if (!doc) return null
   return {
     ...doc,
     full_name: doc.profiles?.full_name || doc.full_name || '',
@@ -16,21 +23,70 @@ export function normalizeDoctor(doc: any): any {
 }
 
 export function normalizeDoctors(docs: any[]): any[] {
+  if (!docs) return []
   return docs.map(normalizeDoctor)
 }
 
 export function normalizeAppointment(apt: any): any {
-  const rawDoctor = apt.doctor || apt.doctors || null
+  if (!apt) return apt
+
+  // Handle doctor: Supabase returns as `doctors` (FK join key)
+  const rawDoctor = apt.doctors || apt.doctor || null
+  const doctor = rawDoctor ? normalizeDoctor(rawDoctor) : null
+
+  // Handle patient: Supabase returns as `patient_profiles` (FK join key)
+  const patient = apt.patient_profiles || apt.patient || null
+
+  // Handle department: Supabase returns as `departments` (FK join key)
+  const department = apt.departments || apt.department || null
+
   return {
     ...apt,
-    doctor: rawDoctor
-      ? normalizeDoctor(rawDoctor)
-      : null,
-    patient: apt.patient || apt.patient_profiles || null,
-    department: apt.department || apt.departments || null,
+    doctor,
+    patient,
+    department,
   }
 }
 
 export function normalizeAppointments(apts: any[]): any[] {
+  if (!apts) return []
   return apts.map(normalizeAppointment)
+}
+
+/**
+ * Normalize a medical record from Supabase response.
+ * Backend returns: doctors:doctor_id ( id, profiles:user_id ( full_name ) )
+ */
+export function normalizeMedicalRecord(record: any): any {
+  if (!record) return record
+  const rawDoctor = record.doctors || record.doctor || null
+  return {
+    ...record,
+    doctor: rawDoctor ? normalizeDoctor(rawDoctor) : null,
+    patient: record.patient_profiles || record.patient || null,
+  }
+}
+
+export function normalizeMedicalRecords(records: any[]): any[] {
+  if (!records) return []
+  return records.map(normalizeMedicalRecord)
+}
+
+/**
+ * Normalize a prescription from Supabase response.
+ * Backend returns: doctors:doctor_id ( id, specialization, profiles:user_id ( full_name ) )
+ */
+export function normalizePrescription(rx: any): any {
+  if (!rx) return rx
+  const rawDoctor = rx.doctors || rx.doctor || null
+  return {
+    ...rx,
+    doctor: rawDoctor ? normalizeDoctor(rawDoctor) : null,
+    patient: rx.patient_profiles || rx.patient || null,
+  }
+}
+
+export function normalizePrescriptions(rxs: any[]): any[] {
+  if (!rxs) return []
+  return rxs.map(normalizePrescription)
 }

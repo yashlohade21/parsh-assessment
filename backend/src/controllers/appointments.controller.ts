@@ -201,7 +201,12 @@ export async function listAppointments(req: AuthRequest, res: Response, next: Ne
     // admin sees all
 
     if (status) {
-      query = query.eq('status', status as string);
+      const statusStr = status as string;
+      if (statusStr.includes(',')) {
+        query = query.in('status', statusStr.split(',').map(s => s.trim()));
+      } else {
+        query = query.eq('status', statusStr);
+      }
     }
     if (date_from) {
       query = query.gte('appointment_date', date_from as string);
