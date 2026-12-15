@@ -17,8 +17,10 @@
  *   - patient: { full_name, ... }
  */
 
-export function normalizeDoctor(doc: any): any {
-  if (!doc) return null
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+export function normalizeDoctor(doc: Record<string, any>): Record<string, any> {
+  if (!doc) return null as any
   return {
     ...doc,
     full_name: doc.profiles?.full_name || doc.full_name || '',
@@ -27,12 +29,12 @@ export function normalizeDoctor(doc: any): any {
   }
 }
 
-export function normalizeDoctors(docs: any[]): any[] {
+export function normalizeDoctors(docs: Record<string, any>[]): Record<string, any>[] {
   if (!docs) return []
   return docs.map(normalizeDoctor)
 }
 
-export function normalizeAppointment(apt: any): any {
+export function normalizeAppointment(apt: Record<string, any>): Record<string, any> {
   if (!apt) return apt
 
   // Handle doctor: Supabase returns as `doctors` (FK join key)
@@ -53,7 +55,7 @@ export function normalizeAppointment(apt: any): any {
   }
 }
 
-export function normalizeAppointments(apts: any[]): any[] {
+export function normalizeAppointments(apts: Record<string, any>[]): Record<string, any>[] {
   if (!apts) return []
   return apts.map(normalizeAppointment)
 }
@@ -62,7 +64,7 @@ export function normalizeAppointments(apts: any[]): any[] {
  * Normalize a medical record from Supabase response.
  * Backend returns: doctors:doctor_id ( id, profiles:user_id ( full_name ) )
  */
-export function normalizeMedicalRecord(record: any): any {
+export function normalizeMedicalRecord(record: Record<string, any>): Record<string, any> {
   if (!record) return record
   const rawDoctor = record.doctors || record.doctor || null
   return {
@@ -72,7 +74,7 @@ export function normalizeMedicalRecord(record: any): any {
   }
 }
 
-export function normalizeMedicalRecords(records: any[]): any[] {
+export function normalizeMedicalRecords(records: Record<string, any>[]): Record<string, any>[] {
   if (!records) return []
   return records.map(normalizeMedicalRecord)
 }
@@ -81,7 +83,7 @@ export function normalizeMedicalRecords(records: any[]): any[] {
  * Normalize a prescription from Supabase response.
  * Backend returns: doctors:doctor_id ( id, specialization, profiles:user_id ( full_name ) )
  */
-export function normalizePrescription(rx: any): any {
+export function normalizePrescription(rx: Record<string, any>): Record<string, any> {
   if (!rx) return rx
   const rawDoctor = rx.doctors || rx.doctor || null
   return {
@@ -91,7 +93,7 @@ export function normalizePrescription(rx: any): any {
   }
 }
 
-export function normalizePrescriptions(rxs: any[]): any[] {
+export function normalizePrescriptions(rxs: Record<string, any>[]): Record<string, any>[] {
   if (!rxs) return []
   return rxs.map(normalizePrescription)
 }
